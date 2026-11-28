@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-21T17:09:44.102Z",
-  "sourceFile": "precision-analysis-2026-11-21.json",
+  "generatedAt": "2026-11-28T17:59:43.759Z",
+  "sourceFile": "precision-analysis-2026-11-28.json",
   "config": {
     "SECTOR_BLACKLIST_RATE": 0.2,
     "SECTOR_BLACKLIST_MIN_N": 25,
@@ -9,88 +9,60 @@
     "SECTOR_BLACKLIST_HEAVY_BLEED": -0.05
   },
   "perSector": {
-    "Finance": {
-      "alerts": 68,
-      "winRate": 0.14705882352941177,
-      "medianPeak21d": 0.027724665391969383,
-      "medianForwardNow": -0.11030110935023774,
-      "blacklisted": true
-    },
     "gas stations": {
-      "alerts": 7,
+      "alerts": 6,
       "winRate": 0,
       "medianPeak21d": 0.010615493446751945,
-      "medianForwardNow": -0.1967381914622307,
+      "medianForwardNow": -0.19339926598310087,
       "blacklisted": false
     },
-    "Software": {
-      "alerts": 125,
-      "winRate": 0.344,
-      "medianPeak21d": 0.05941306818259395,
-      "medianForwardNow": -0.14786579641943465,
-      "blacklisted": true
-    },
-    "ETF - US": {
-      "alerts": 9,
+    "Defense&Aerspace": {
+      "alerts": 3,
       "winRate": 0,
-      "medianPeak21d": -0.000872587045833817,
-      "medianForwardNow": -0.0910116608652376,
+      "medianPeak21d": -0.028676498278261686,
+      "medianForwardNow": -0.04489633380437541,
       "blacklisted": false
     },
-    "Chemicals": {
-      "alerts": 87,
-      "winRate": 0.14942528735632185,
-      "medianPeak21d": 0.02709677419354839,
-      "medianForwardNow": -0.11545899559946127,
-      "blacklisted": true
-    },
-    "BASIC": {
-      "alerts": 215,
-      "winRate": 0.07906976744186046,
-      "medianPeak21d": 0.03716213247660427,
-      "medianForwardNow": -0.020798247340755194,
+    "ETF - world": {
+      "alerts": 68,
+      "winRate": 0,
+      "medianPeak21d": 0.009191123781578048,
+      "medianForwardNow": -0.08401291733034988,
       "blacklisted": true
     },
     "commodities": {
-      "alerts": 14,
+      "alerts": 11,
       "winRate": 0,
-      "medianPeak21d": 0.015987896075453367,
-      "medianForwardNow": -0.12790004085879025,
+      "medianPeak21d": 0.00965017178216887,
+      "medianForwardNow": -0.10886612264665907,
       "blacklisted": false
     },
-    "OIL": {
-      "alerts": 181,
-      "winRate": 0.19889502762430938,
-      "medianPeak21d": 0.04122393901607557,
-      "medianForwardNow": -0.15089287076677593,
-      "blacklisted": true
-    },
-    "Defense&Aerspace": {
+    "ETF - US": {
       "alerts": 5,
       "winRate": 0,
-      "medianPeak21d": -0.007941303667761468,
-      "medianForwardNow": -0.10611325176717423,
+      "medianPeak21d": 0.015401201221314054,
+      "medianForwardNow": -0.0024432703579844173,
       "blacklisted": false
     },
     "Semiconductor": {
       "alerts": 8,
       "winRate": 0,
       "medianPeak21d": -0.005734767025089571,
-      "medianForwardNow": -0.4204301075268817,
+      "medianForwardNow": -0.3647550776583035,
       "blacklisted": false
     },
     "Housing": {
       "alerts": 2,
       "winRate": 0,
-      "medianPeak21d": 0.003907394238412243,
-      "medianForwardNow": -0.04860632614071181,
+      "medianPeak21d": 0.004722456387359575,
+      "medianForwardNow": 0.004722456387359575,
       "blacklisted": false
     },
     "CONSUMER": {
-      "alerts": 13,
-      "winRate": 0,
-      "medianPeak21d": 0.003587190813737484,
-      "medianForwardNow": -0.04331409913620243,
+      "alerts": 23,
+      "winRate": 0.08695652173913043,
+      "medianPeak21d": 0.016888191896653026,
+      "medianForwardNow": 0.00870787366411263,
       "blacklisted": false
     }
   }
