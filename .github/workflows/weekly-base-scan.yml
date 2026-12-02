@@ -1,0 +1,80 @@
+name: Weekly Base Scan
+
+# Saturday 20:00 Israel time. Finds long flat-top bases coiled just under a
+# breakout (Weinstein / Minervini / O'Neil) and sends the Hebrew RTL PDF report
+# to the same Telegram chat as the other radars. Code: scripts/base-scan/.
+#
+# Israel switches between UTC+2 and UTC+3, so the job is scheduled at both
+# 17:00 and 18:00 UTC and the first step exits unless it is 20:00 in Jerusalem.
+
+concurrency:
+  group: weekly-base-scan
+  cancel-in-progress: false
+
+on:
+  schedule:
+    - cron: '0 17 * * 6'
+    - cron: '0 18 * * 6'
+  workflow_dispatch:
+    inputs:
+      send:
+        description: 'Send the PDF to Telegram'
+        type: boolean
+        required: false
+        default: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+
+    steps:
+      - name: Only run at 20:00 Israel time (scheduled runs)
+        id: gate
+        run: |
+          hour=$(TZ=Asia/Jerusalem date +%H)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$hour" != "20" ]; then
+            echo "Jerusalem hour is $hour, not 20: skipping"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: scripts/base-scan/requirements.txt
+
+      - name: Install dependencies and Hebrew fonts
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          pip install -r scripts/base-scan/requirements.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-dejavu-core fonts-noto-core
+
+      - name: Run scan, render PDF
+        if: steps.gate.outputs.run == 'true'
+        env:
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SEND_FLAG: ${{ (github.event_name == 'schedule' || inputs.send) && '--send' || '' }}
+        run: python scripts/base-scan/scan.py $SEND_FLAG
+
+      - name: Upload report
+        if: steps.gate.outputs.run == 'true' && always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: base-scan-report
+          path: scripts/base-scan/out/*.pdf
+          if-no-files-found: ignore
+          retention-days: 30
