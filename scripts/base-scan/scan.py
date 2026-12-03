@@ -1764,16 +1764,50 @@ def hit_to_row(hit: Hit, bucket: str) -> dict:
     }
 
 
+def hit_series(hit: Hit, weekly: pd.DataFrame) -> dict | None:
+    """Weekly series for the dashboard chart: close, SMA10w, SMA30w from 16 weeks before the first touch."""
+    start = pd.Timestamp(hit.first_touch) - pd.Timedelta(weeks=16)
+    w = weekly.loc[weekly.index >= start]
+    if len(w) < 12:
+        w = weekly.tail(80)
+    if w.empty:
+        return None
+    close = weekly["Close"]
+    ma10, ma30 = sma(close, 10).reindex(w.index), sma(close, 30).reindex(w.index)
+    return {
+        "d": [t.strftime("%Y-%m-%d") for t in w.index],
+        "c": [_num(v, 4) for v in w["Close"]],
+        "m10": [_num(v, 4) for v in ma10],
+        "m30": [_num(v, 4) for v in ma30],
+        "adv50": _num(hit.adv50, 0),
+        "rs_10w_pct": _num(hit.rs.get("rs_10w", float("nan")) * 100, 1),
+        "mas_ok": int(bool(hit.ma.get("mas_converge_or_flat"))),
+        "ma30w_ok": int(bool(hit.ma.get("ma30w_ok"))),
+        "first_touch": hit.first_touch,
+    }
+
+
 def build_payload(
-    near: list[Hit], partial: list[Hit], broke: list[Hit], asof: str, coverage: dict, market: list[dict]
+    near: list[Hit], partial: list[Hit], broke: list[Hit], asof: str, coverage: dict, market: list[dict],
+    data: dict[str, pd.DataFrame] | None = None, asof_ts: pd.Timestamp | None = None,
 ) -> dict:
     rows = (
         [hit_to_row(h, "near") for h in near]
         + [hit_to_row(h, "partial") for h in partial]
         + [hit_to_row(h, "breakout") for h in broke]
     )
+    series: dict[str, dict] = {}
+    if data is not None and asof_ts is not None:
+        for h in [*near, *partial, *broke]:
+            df = data.get(h.ticker)
+            if df is None:
+                continue
+            ser = hit_series(h, to_weekly(slice_asof(df, asof_ts)))
+            if ser:
+                series[h.ticker] = ser
     return {
         "asof": asof,
+        "series": series,
         "summary": summary_lines(near, broke, market),
         "coverage": {k: coverage[k] for k in ("scanned", "fetched", "missing", "base_near")},
         "rows": rows,
@@ -1945,7 +1979,7 @@ def main() -> None:
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     json_path = Path(args.json_out) if args.json_out else OUT_DIR / f"base_scan_{asof_str.replace('-', '')}.json"
-    payload = build_payload(near, partial, broke, asof_str, coverage, market)
+    payload = build_payload(near, partial, broke, asof_str, coverage, market, data, asof)
     json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"wrote {json_path} rows={len(payload['rows'])}", flush=True)
     out = Path(args.html) if args.html else OUT_DIR / f"base_scan_{asof_str.replace('-', '')}.html"
