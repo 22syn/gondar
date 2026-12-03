@@ -70,6 +70,17 @@ jobs:
           SEND_FLAG: ${{ (github.event_name == 'schedule' || inputs.send) && '--send' || '' }}
         run: python scripts/base-scan/scan.py $SEND_FLAG
 
+      # Rows for the dashboard's "בסיסים" tab (own tables base_scan / base_scan_meta,
+      # never mixed with the daily lean_signals). Runs after the scan step, so a
+      # D1 failure turns the run red but never blocks the Telegram report.
+      - name: Push rows to dashboard D1
+        if: steps.gate.outputs.run == 'true'
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+        run: python scripts/base-scan/push_d1.py "$(ls scripts/base-scan/out/base_scan_*.json | tail -1)"
+
       - name: Upload report
         if: steps.gate.outputs.run == 'true' && always()
         uses: actions/upload-artifact@v7
