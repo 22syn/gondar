@@ -65,3 +65,10 @@ CREATE TABLE IF NOT EXISTS base_scan_meta (
   base_near INTEGER,
   ingested_at TEXT
 );
+
+CREATE TABLE IF NOT EXISTS base_scan_series (
+  scan_date TEXT NOT NULL,
+  ticker TEXT NOT NULL,
+  series TEXT NOT NULL,
+  PRIMARY KEY (scan_date, ticker)
+);

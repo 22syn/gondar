@@ -59,6 +59,29 @@ export function buildBaseScanMetaQuery(date: string): Query {
   };
 }
 
+export function buildBaseScanSeriesQuery(date: string, ticker: string): Query {
+  return { sql: 'SELECT series FROM base_scan_series WHERE scan_date = ? AND ticker = ?', params: [date, ticker] };
+}
+
+/** Weekly chart series as stored by the scanner; null when the stored text is not usable. */
+export interface BaseSeries {
+  d: string[]; c: (number | null)[]; m10: (number | null)[]; m30: (number | null)[];
+  adv50: number | null; rs_10w_pct: number | null; mas_ok: number; ma30w_ok: number; first_touch: string;
+}
+
+export function parseSeries(raw: string | null | undefined): BaseSeries | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<BaseSeries>;
+    const ok = Array.isArray(v.d) && Array.isArray(v.c) && v.d.length === v.c.length
+      && Array.isArray(v.m10) && v.m10.length === v.d.length && Array.isArray(v.m30) && v.m30.length === v.d.length;
+    return ok ? (v as BaseSeries) : null;
+  } catch (e) {
+    console.error('base_scan_series.series is not valid JSON', e);
+    return null;
+  }
+}
+
 /** The chosen scan date: the requested one if it exists, otherwise the latest. */
 export function pickDate(requested: string | null | undefined, dates: readonly string[]): string | undefined {
   if (isValidDate(requested) && dates.includes(requested)) return requested;
