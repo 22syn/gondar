@@ -173,3 +173,21 @@ def test_hit_series_covers_the_base_with_moving_averages():
     assert len(ser["d"]) == len(ser["c"]) == len(ser["m10"]) == len(ser["m30"]) == 56
     assert ser["m30"][-1] == round(float(weekly["Close"].tail(30).mean()), 4)
     assert (ser["adv50"], ser["rs_10w_pct"], ser["mas_ok"], ser["ma30w_ok"]) == (12346.0, 5.2, 1, 0)
+
+
+def test_rs_points_are_linear_between_floor_and_cap_and_safe_on_missing():
+    assert scan.rs_points(-0.20) == 0.0
+    assert scan.rs_points(0.50) == scan.RS_POINTS_MAX
+    assert round(scan.rs_points(0.10), 2) == round(scan.RS_POINTS_MAX * 0.5, 2)   # midpoint of -5%..+25%
+    assert scan.rs_points(float("nan")) == 0.0 and scan.rs_points(None) == 0.0
+    assert scan.rs_points(0.15) > scan.rs_points(0.05)
+
+
+def test_stronger_rs_always_scores_higher_all_else_equal():
+    from types import SimpleNamespace as NS
+
+    def hit(rs10):
+        return NS(bucket="near", pct_from_pivot=-0.05, pullback_after_break=False, base_weeks=40,
+                  base_depth=0.2, touches=3, ma={}, contraction={}, rs={"rs_10w": rs10, "rs_improving": rs10 > 0},
+                  stage_name="2", stage=2, stop_wide=False, stop_pct_from_pivot=0.04, deep=False, low_liquidity=False)
+    assert scan.score_hit(hit(0.20)) > scan.score_hit(hit(0.05)) > scan.score_hit(hit(-0.10))
