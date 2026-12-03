@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Push the weekly base-scan JSON (scan.py --json-out) to the dashboard's D1.
 
-Tables base_scan + base_scan_meta are separate from lean_signals: the daily
+Tables base_scan, base_scan_series + base_scan_meta are separate from lean_signals: the daily
 radar and the weekly base scan are two different methods and never share rows.
 The DDL below must stay identical to dashboard/schema.sql on the `stable` branch.
 
@@ -51,6 +51,12 @@ DDL = [
   PRIMARY KEY (scan_date, ticker)
 )""",
     "CREATE INDEX IF NOT EXISTS idx_base_scan_date ON base_scan(scan_date)",
+    """CREATE TABLE IF NOT EXISTS base_scan_series (
+  scan_date TEXT NOT NULL,
+  ticker TEXT NOT NULL,
+  series TEXT NOT NULL,
+  PRIMARY KEY (scan_date, ticker)
+)""",
     """CREATE TABLE IF NOT EXISTS base_scan_meta (
   scan_date TEXT PRIMARY KEY,
   summary TEXT,
@@ -76,11 +82,17 @@ def build_statements(payload: dict, ingested_at: str) -> list[tuple[str, list]]:
     stmts: list[tuple[str, list]] = [(sql, []) for sql in DDL]
     stmts.append(("DELETE FROM base_scan WHERE scan_date = ?", [d]))
     stmts.append(("DELETE FROM base_scan_meta WHERE scan_date = ?", [d]))
+    stmts.append(("DELETE FROM base_scan_series WHERE scan_date = ?", [d]))
     cols = ["scan_date", *ROW_COLS, "ingested_at"]
     marks = ",".join("?" for _ in cols)
     insert = f"INSERT INTO base_scan ({','.join(cols)}) VALUES ({marks})"
     for r in payload["rows"]:
         stmts.append((insert, [d, *[r.get(c) for c in ROW_COLS], ingested_at]))
+    for tk, ser in (payload.get("series") or {}).items():
+        stmts.append((
+            "INSERT INTO base_scan_series (scan_date,ticker,series) VALUES (?,?,?)",
+            [d, tk, json.dumps(ser, separators=(",", ":"))],
+        ))
     cov = payload["coverage"]
     stmts.append((
         "INSERT INTO base_scan_meta (scan_date,summary,scanned,fetched,missing,base_near,ingested_at) "

@@ -89,10 +89,13 @@ def test_push_d1_statements_replace_the_scan_date_and_bind_every_column():
         "summary": ["שורה"],
         "coverage": {"scanned": 10, "fetched": 9, "missing": 1, "base_near": 2},
         "rows": [{"ticker": "AAA", "bucket": "near", "score": 71.0, "base_weeks": 30}],
+        "series": {"AAA": {"d": ["2026-12-04"], "c": [10.0], "m10": [None], "m30": [None]}},
     }
     stmts = push_d1.build_statements(payload, "2026-12-05T18:00:00Z")
     sqls = [s for s, _ in stmts]
-    assert sqls[-2].startswith("INSERT INTO base_scan (")
+    assert sqls[-1].startswith("INSERT INTO base_scan_meta")
+    assert sqls[-2].startswith("INSERT INTO base_scan_series")
+    assert any(q.startswith("INSERT INTO base_scan (") for q in sqls)
     assert any(s == "DELETE FROM base_scan WHERE scan_date = ?" for s in sqls)
     insert_sql, params = next((s, p) for s, p in stmts if s.startswith("INSERT INTO base_scan ("))
     assert insert_sql.count("?") == len(params) == len(push_d1.ROW_COLS) + 2
@@ -155,3 +158,18 @@ def test_ftd_state_bottoming_none_and_no_volume():
 def test_gain_below_threshold_is_not_a_ftd_even_on_higher_volume():
     f = scan.follow_through_day(_market([0.3, 0.2, 0.2, 0.3, 1.0], [1000, 1000, 1000, 1000, 1500]))
     assert f["state"] == "attempt" and f["rally_day"] == 5
+
+
+def test_hit_series_covers_the_base_with_moving_averages():
+    from types import SimpleNamespace
+
+    weekly = _weekly(_ramp(80))
+    first_touch = weekly.index[40].strftime("%Y-%m-%d")
+    hit = SimpleNamespace(first_touch=first_touch, adv50=12345.6, rs={"rs_10w": 0.052},
+                          ma={"mas_converge_or_flat": True, "ma30w_ok": False})
+    ser = scan.hit_series(hit, weekly)
+    assert ser["d"][0] == weekly.index[24].strftime("%Y-%m-%d")      # 16 weeks before the first touch
+    assert ser["d"][-1] == weekly.index[-1].strftime("%Y-%m-%d")
+    assert len(ser["d"]) == len(ser["c"]) == len(ser["m10"]) == len(ser["m30"]) == 56
+    assert ser["m30"][-1] == round(float(weekly["Close"].tail(30).mean()), 4)
+    assert (ser["adv50"], ser["rs_10w_pct"], ser["mas_ok"], ser["ma30w_ok"]) == (12346.0, 5.2, 1, 0)
