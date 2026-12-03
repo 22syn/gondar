@@ -1,7 +1,7 @@
 // dashboard/tests/baseScan.test.ts
 import {
   buildBaseScanDatesQuery, buildBaseScanRowsQuery, buildBaseScanMetaQuery,
-  pickDate, isValidDate, shapePayload, MAX_SCAN_DATES, type BaseScanRow,
+  pickDate, isValidDate, shapePayload, buildBaseScanSeriesQuery, parseSeries, MAX_SCAN_DATES, type BaseScanRow,
 } from '../src/baseScan.js';
 
 describe('base-scan queries', () => {
@@ -52,5 +52,20 @@ describe('shapePayload', () => {
   });
   it('has null coverage when the meta row is missing', () => {
     expect(shapePayload('d', ['d'], [], undefined).coverage).toBeNull();
+  });
+});
+
+describe('base-scan series', () => {
+  it('binds date and ticker', () => {
+    const q = buildBaseScanSeriesQuery('2026-12-05', "A' OR '1'='1");
+    expect(q.params).toEqual(['2026-12-05', "A' OR '1'='1"]);
+    expect(q.sql).not.toContain('OR');
+  });
+  it('parses a consistent series and rejects mismatched lengths or junk', () => {
+    const ok = JSON.stringify({ d: ['2026-12-04'], c: [10], m10: [null], m30: [null], first_touch: '2026-01-02' });
+    expect(parseSeries(ok)?.c).toEqual([10]);
+    expect(parseSeries(JSON.stringify({ d: ['a', 'b'], c: [1], m10: [], m30: [] }))).toBeNull();
+    expect(parseSeries('not json')).toBeNull();
+    expect(parseSeries(null)).toBeNull();
   });
 });
