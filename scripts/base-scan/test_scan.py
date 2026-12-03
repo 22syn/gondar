@@ -79,3 +79,22 @@ def test_universe_skips_indices_and_duplicates(tmp_path):
     f.write_text("AAPL,ENLT.TA,TA125.TA,^GSPC,AAPL")
     got = {u["ticker"] for u in scan.load_universe(str(f))}
     assert got == {"AAPL", "ENLT.TA"}
+
+
+def test_push_d1_statements_replace_the_scan_date_and_bind_every_column():
+    import push_d1
+
+    payload = {
+        "asof": "2026-12-05",
+        "summary": ["שורה"],
+        "coverage": {"scanned": 10, "fetched": 9, "missing": 1, "base_near": 2},
+        "rows": [{"ticker": "AAA", "bucket": "near", "score": 71.0, "base_weeks": 30}],
+    }
+    stmts = push_d1.build_statements(payload, "2026-12-05T18:00:00Z")
+    sqls = [s for s, _ in stmts]
+    assert sqls[-2].startswith("INSERT INTO base_scan (")
+    assert any(s == "DELETE FROM base_scan WHERE scan_date = ?" for s in sqls)
+    insert_sql, params = next((s, p) for s, p in stmts if s.startswith("INSERT INTO base_scan ("))
+    assert insert_sql.count("?") == len(params) == len(push_d1.ROW_COLS) + 2
+    assert params[0] == "2026-12-05" and params[1] == "AAA" and params[-1] == "2026-12-05T18:00:00Z"
+    assert all(len(p) <= 100 for _, p in stmts)

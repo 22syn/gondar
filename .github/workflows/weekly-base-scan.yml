@@ -68,7 +68,23 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SEND_FLAG: ${{ (github.event_name == 'schedule' || inputs.send) && '--send' || '' }}
-        run: python scripts/base-scan/scan.py $SEND_FLAG
+        run: |
+          args=()
+          if [ -n "$SEND_FLAG" ]; then args+=("$SEND_FLAG"); fi
+          python scripts/base-scan/scan.py "${args[@]}"
+
+      # Rows for the dashboard's "בסיסים" tab (own tables base_scan / base_scan_meta,
+      # never mixed with the daily lean_signals). Runs after the scan step, so a
+      # D1 failure turns the run red but never blocks the Telegram report.
+      - name: Push rows to dashboard D1
+        if: steps.gate.outputs.run == 'true'
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+        run: |
+          latest="$(find scripts/base-scan/out -name 'base_scan_*.json' | sort | tail -1)"
+          python scripts/base-scan/push_d1.py "$latest"
 
       - name: Upload report
         if: steps.gate.outputs.run == 'true' && always()

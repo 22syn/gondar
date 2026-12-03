@@ -1653,6 +1653,60 @@ def run_enlt_check(
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+def _num(v: float | int | None, digits: int = 6) -> float | None:
+    """JSON-safe number: NaN / inf / None become None."""
+    if v is None:
+        return None
+    f = float(v)
+    return round(f, digits) if np.isfinite(f) else None
+
+
+def hit_to_row(hit: Hit, bucket: str) -> dict:
+    """One dashboard row. bucket: near (all filters) | partial (one failed) | breakout."""
+    return {
+        "ticker": hit.ticker,
+        "bucket": bucket,
+        "sector": lists_he(hit.lists),
+        "score": _num(hit.score, 1),
+        "close": _num(hit.close, 4),
+        "pivot": _num(hit.ceiling, 4),
+        "dist_pct": _num(hit.pct_from_pivot * 100, 2),
+        "base_weeks": int(hit.base_weeks),
+        "base_depth_pct": _num(hit.base_depth * 100, 1),
+        "touches": int(hit.touches),
+        "stage": hit.stage_name,
+        "tight": int(bool(hit.contraction.get("tight"))),
+        "dryup": int(bool(hit.contraction.get("dryup"))),
+        "rs_improving": int(bool(hit.rs.get("rs_improving"))),
+        "rvol": _num(hit.rvol, 2),
+        "buy_pivot": _num(hit.buy_pivot, 4),
+        "stop": _num(hit.stop, 4),
+        "stop_pct": _num(hit.stop_pct_from_pivot * 100, 2),
+        "stop_wide": int(bool(hit.stop_wide)),
+        "deep": int(bool(hit.deep)),
+        "low_liquidity": int(bool(hit.low_liquidity)),
+        "breakout_vol_ratio": _num(hit.breakout_vol_ratio, 2),
+        "filters_failed": ",".join(hit.filters_failed),
+        "notes": " | ".join(hit.notes),
+    }
+
+
+def build_payload(
+    near: list[Hit], partial: list[Hit], broke: list[Hit], asof: str, coverage: dict, market: list[dict]
+) -> dict:
+    rows = (
+        [hit_to_row(h, "near") for h in near]
+        + [hit_to_row(h, "partial") for h in partial]
+        + [hit_to_row(h, "breakout") for h in broke]
+    )
+    return {
+        "asof": asof,
+        "summary": summary_lines(near, broke, market),
+        "coverage": {k: coverage[k] for k in ("scanned", "fetched", "missing", "base_near")},
+        "rows": rows,
+    }
+
+
 def resolve_asof(date_str: str | None, data: dict[str, pd.DataFrame]) -> pd.Timestamp:
     if date_str:
         return pd.Timestamp(date_str)
@@ -1689,6 +1743,7 @@ def main() -> None:
     parser.add_argument("--send", action="store_true", help="Send the PDF to Telegram (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID)")
     parser.add_argument("--no-pdf", action="store_true", help="Skip PDF rendering")
     parser.add_argument("--refresh", action="store_true", help="Ignore price cache")
+    parser.add_argument("--json-out", dest="json_out", default=None, help="Output JSON path (rows for the dashboard)")
     parser.add_argument("--top-charts", type=int, default=8, help="Weekly chart count for top candidates")
     args = parser.parse_args()
 
@@ -1816,6 +1871,10 @@ def main() -> None:
     html_doc = build_html(near, partial, broke, asof_str, coverage, enlt_check, chart_paths, market)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    json_path = Path(args.json_out) if args.json_out else OUT_DIR / f"base_scan_{asof_str.replace('-', '')}.json"
+    payload = build_payload(near, partial, broke, asof_str, coverage, market)
+    json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"wrote {json_path} rows={len(payload['rows'])}", flush=True)
     out = Path(args.html) if args.html else OUT_DIR / f"base_scan_{asof_str.replace('-', '')}.html"
     out.write_text(html_doc, encoding="utf-8")
     print(f"wrote {out} bytes={out.stat().st_size} charts={len(chart_paths)}", flush=True)
