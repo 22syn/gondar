@@ -86,3 +86,16 @@ without it every lookup full-scans `lean_signals`. The deploy workflow applies
 `schema.sql` — which is all `CREATE ... IF NOT EXISTS` — before every Pages
 deploy, so the index lands with the code rather than depending on someone
 running the migration by hand.
+
+## "בסיסים" tab (weekly base scan)
+
+A second, separate method next to the daily signals grid. Weekly candles, long
+flat-top bases coiled under a breakout (Weinstein / Minervini / O'Neil). It has
+its own tables (`base_scan`, `base_scan_meta`), its own endpoint
+(`/api/base-scan`) and its own tab; it never shares rows with `lean_signals`.
+
+- Written by `scripts/base-scan/push_d1.py` from the `weekly-base-scan` workflow
+  (Saturday 20:00 Israel). That script holds the same DDL as `schema.sql`.
+- `schema.sql` is applied on every dashboard deploy, so the tables exist before
+  the first Saturday run. Until then the tab shows "no scan yet".
+- Code: `src/baseScan.ts`, `functions/api/base-scan.ts`, `public/bases.js`, `public/bases.css`.

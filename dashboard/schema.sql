@@ -21,3 +21,47 @@ CREATE INDEX IF NOT EXISTS idx_lean_date  ON lean_signals(scan_date);
 CREATE INDEX IF NOT EXISTS idx_lean_score ON lean_signals(score);
 -- Cross-day ticker lookup (/api/ticker). See migrations/0003_add_ticker_index.sql.
 CREATE INDEX IF NOT EXISTS idx_lean_ticker ON lean_signals(ticker);
+
+-- Weekly base-before-breakout scan (Weinstein / Minervini / O'Neil). A separate
+-- method from the daily lean_signals: own tables, own tab, never merged.
+-- Written by scripts/base-scan/push_d1.py (weekly-base-scan workflow, Saturday
+-- 20:00 Israel). The DDL there must stay identical to this.
+CREATE TABLE IF NOT EXISTS base_scan (
+  scan_date TEXT NOT NULL,
+  ticker TEXT NOT NULL,
+  bucket TEXT NOT NULL,            -- near | partial | breakout
+  sector TEXT,
+  score REAL,
+  close REAL,
+  pivot REAL,
+  dist_pct REAL,
+  base_weeks INTEGER,
+  base_depth_pct REAL,
+  touches INTEGER,
+  stage TEXT,
+  tight INTEGER,
+  dryup INTEGER,
+  rs_improving INTEGER,
+  rvol REAL,
+  buy_pivot REAL,
+  stop REAL,
+  stop_pct REAL,
+  stop_wide INTEGER,
+  deep INTEGER,
+  low_liquidity INTEGER,
+  breakout_vol_ratio REAL,
+  filters_failed TEXT,
+  notes TEXT,
+  ingested_at TEXT,
+  PRIMARY KEY (scan_date, ticker)
+);
+CREATE INDEX IF NOT EXISTS idx_base_scan_date ON base_scan(scan_date);
+CREATE TABLE IF NOT EXISTS base_scan_meta (
+  scan_date TEXT PRIMARY KEY,
+  summary TEXT,                    -- JSON array of Hebrew summary lines
+  scanned INTEGER,
+  fetched INTEGER,
+  missing INTEGER,
+  base_near INTEGER,
+  ingested_at TEXT
+);

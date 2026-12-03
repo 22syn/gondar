@@ -1924,10 +1924,10 @@ function renderWatchlist(state, todayRows, todayDate) {
 
 /**
  * Switch between the signals view, current-watchlist view, and explainer view.
- * @param {'signals'|'watchlist'|'explainer'} name
+ * @param {'signals'|'watchlist'|'bases'|'explainer'} name
  */
 function switchTab(name) {
-  const tabs  = ['signals', 'watchlist', 'explainer'];
+  const tabs  = ['signals', 'watchlist', 'bases', 'explainer'];
   for (const t of tabs) {
     const btn  = $(`#tab-${t}`);
     const view = $(`#view-${t}`);
@@ -1936,6 +1936,7 @@ function switchTab(name) {
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
     view.hidden = !active;
   }
+  if (name === 'bases' && typeof window.loadBases === 'function') window.loadBases();
 }
 
 /* ─── Boot ────────────────────────────────────────────────────────────────── */
@@ -1978,6 +1979,7 @@ async function boot() {
   // Tab navigation: signals ↔ watchlist ↔ explainer
   $('#tab-signals').addEventListener('click', () => switchTab('signals'));
   $('#tab-watchlist').addEventListener('click', () => switchTab('watchlist'));
+  $('#tab-bases').addEventListener('click', () => switchTab('bases'));
   $('#tab-explainer').addEventListener('click', () => switchTab('explainer'));
 
   // Calendar popover — open/close
