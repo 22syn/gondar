@@ -122,7 +122,7 @@ def run_ticker(args: tuple[str, pd.DataFrame, list[pd.Timestamp], pd.DataFrame |
             "dist_pct": hit.pct_from_pivot * 100, "base_weeks": hit.base_weeks,
             "depth_pct": hit.base_depth * 100, "stage": hit.stage_name, "touches": hit.touches,
             "tight": int(bool(hit.contraction.get("tight"))), "dryup": int(bool(hit.contraction.get("dryup"))),
-            "rs_ok": int(bool(hit.rs.get("rs_improving"))), "stop_wide": int(hit.stop_wide),
+            "rs_ok": int(bool(hit.rs.get("rs_improving"))), "rs10": hit.rs.get("rs_10w"), "rs_slope": hit.rs.get("rs_slope"), "stop_wide": int(hit.stop_wide),
             "bov": hit.breakout_vol_ratio,
         }
         row.update(outcomes(df, asof, hit, bench))
