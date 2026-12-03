@@ -98,3 +98,60 @@ def test_push_d1_statements_replace_the_scan_date_and_bind_every_column():
     assert insert_sql.count("?") == len(params) == len(push_d1.ROW_COLS) + 2
     assert params[0] == "2026-12-05" and params[1] == "AAA" and params[-1] == "2026-12-05T18:00:00Z"
     assert all(len(p) <= 100 for _, p in stmts)
+
+
+def _market(rally_pct, rally_vol=None, drop_to=88.0, vol=1000.0):
+    """Daily index: 60 rising sessions to a 100 peak, 10 falling to `drop_to`, then the given rally path."""
+    closes = list(np.linspace(80, 100, 60)) + list(np.linspace(100, drop_to, 11)[1:])
+    for pct in rally_pct:
+        closes.append(closes[-1] * (1 + pct / 100))
+    vols = [vol] * (len(closes) - len(rally_pct)) + list(rally_vol if rally_vol is not None else [vol] * len(rally_pct))
+    idx = pd.bdate_range("2026-01-02", periods=len(closes))
+    c = np.array(closes, float)
+    return pd.DataFrame({"Open": c, "High": c * 1.005, "Low": c * 0.995, "Close": c, "Volume": vols}, index=idx)
+
+
+def test_ftd_confirmed_on_day_5_with_higher_volume():
+    f = scan.follow_through_day(_market([0.3, 0.2, 0.2, 0.3, 1.6], [1000, 1000, 1000, 1000, 1500]))
+    assert f["state"] == "ftd" and f["ftd_day"] == 5 and f["vol_ok"] is True
+    assert f["dd_pct"] > 7
+    assert "FTD אושר" in scan.ftd_text(f)
+
+
+def test_big_gain_before_day_4_is_not_a_ftd():
+    f = scan.follow_through_day(_market([0.3, 2.0, 0.1], [1000, 1800, 1000]))
+    assert f["state"] == "attempt" and f["rally_day"] == 3
+
+
+def test_gain_on_lower_volume_is_not_a_ftd():
+    f = scan.follow_through_day(_market([0.3, 0.2, 0.2, 0.3, 1.6], [1000, 1000, 1000, 1000, 900]))
+    assert f["state"] == "attempt" and f["rally_day"] == 5
+
+
+def test_rally_attempt_expires_after_day_10():
+    f = scan.follow_through_day(_market([0.2] * 12))
+    assert f["state"] == "expired" and f["rally_day"] == 12
+
+
+def test_new_low_restarts_the_day_count():
+    f = scan.follow_through_day(_market([0.3, 0.4, 0.3, -3.0, 0.5, 1.6], [1000] * 4 + [1000, 1500]))
+    assert f["state"] == "attempt"
+    assert f["rally_day"] == 2  # counted from the first up close after the NEW low
+    assert f["trough_date"] > f["peak_date"]
+
+
+def test_ftd_state_bottoming_none_and_no_volume():
+    assert scan.follow_through_day(_market([]))["state"] == "bottoming"
+    assert scan.follow_through_day(_market([0.3, 0.2, 0.2, 0.3, 1.6], drop_to=95.0))["state"] == "none"
+    rising = _market([])
+    rising["Close"] = np.linspace(80, 120, len(rising))
+    rising["Low"] = rising["Close"] * 0.995
+    assert scan.follow_through_day(rising)["state"] == "none"
+    nov = scan.follow_through_day(_market([0.3, 0.2, 0.2, 0.3, 1.6], vol=0.0, rally_vol=[0] * 5))
+    assert nov["state"] == "ftd" and nov["vol_ok"] is None
+    assert "ללא אימות נפח" in scan.ftd_text(nov)
+
+
+def test_gain_below_threshold_is_not_a_ftd_even_on_higher_volume():
+    f = scan.follow_through_day(_market([0.3, 0.2, 0.2, 0.3, 1.0], [1000, 1000, 1000, 1000, 1500]))
+    assert f["state"] == "attempt" and f["rally_day"] == 5

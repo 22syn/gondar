@@ -94,6 +94,15 @@ LOW_LIQUIDITY_ADV = 20_000       # flag if 50-day average volume is below this
 SPIKE_DROP_MAX = 8               # times we may discard a lone spike high
 
 # Benchmarks for relative strength
+# Follow-Through Day (O'Neil): a rally attempt starts on the first up close after a
+# correction low; a FTD is a gain of >= FTD_MIN_GAIN on volume above the prior
+# session on rally day FTD_MIN_DAY..FTD_MAX_DAY. A new low resets the count.
+FTD_LOOKBACK = 120               # sessions searched for the last correction
+FTD_CORRECTION_MIN = 0.07        # peak close to trough low, else "no active correction"
+FTD_MIN_DAY = 4
+FTD_MAX_DAY = 10
+FTD_MIN_GAIN = 0.0125
+
 BENCH_US = "SPY"
 BENCH_TASE = "^TA125.TA"
 
@@ -1057,8 +1066,70 @@ def analyze_ticker(
 
 
 # ---------------------------------------------------------------------------
-# Market context (data-only; FTD is NOT computed)
+# Market context (index trend, distribution days, follow-through day)
 # ---------------------------------------------------------------------------
+def follow_through_day(daily: pd.DataFrame) -> dict:
+    """Follow-Through Day state of an index from its daily bars (Close, Low, Volume).
+
+    state: none (no correction >= FTD_CORRECTION_MIN in the window), bottoming (the low is the
+    last bar), attempt (rally attempt under way, no FTD yet), ftd (confirmed), expired
+    (rally day FTD_MAX_DAY passed without a FTD). The correction low is the lowest Low after the
+    window's highest Close, so a later undercut simply becomes the new low and restarts the count.
+    vol_ok is None when the index has no volume data, then the FTD is price-only.
+    """
+    w = daily.tail(FTD_LOOKBACK)
+    if len(w) < 30:
+        return {"state": "unknown"}
+    closes = w["Close"].to_numpy(dtype=float)
+    lows = w["Low"].to_numpy(dtype=float)
+    vols = w["Volume"].fillna(0).to_numpy(dtype=float)
+    peak = int(np.argmax(closes))
+    if peak >= len(w) - 1:
+        return {"state": "none", "dd_pct": 0.0}
+    trough = peak + 1 + int(np.argmin(lows[peak + 1:]))
+    dd = 1 - lows[trough] / closes[peak]
+    info = {
+        "dd_pct": round(float(dd) * 100, 1),
+        "peak_date": str(w.index[peak].date()),
+        "trough_date": str(w.index[trough].date()),
+    }
+    if dd < FTD_CORRECTION_MIN:
+        return {**info, "state": "none"}
+    has_vol = float(vols.sum()) > 0
+    first_up = next((i for i in range(trough + 1, len(w)) if closes[i] > closes[i - 1]), None)
+    if first_up is None:
+        return {**info, "state": "bottoming", "rally_day": 0}
+    last_day = len(w) - first_up  # rally day of the last bar (day 1 = first_up)
+    for day in range(FTD_MIN_DAY, FTD_MAX_DAY + 1):
+        i = first_up + day - 1
+        if i >= len(w):
+            break
+        gain = closes[i] / closes[i - 1] - 1
+        if gain >= FTD_MIN_GAIN and (not has_vol or vols[i] > vols[i - 1]):
+            return {**info, "state": "ftd", "rally_day": last_day, "ftd_day": day,
+                    "ftd_date": str(w.index[i].date()), "ftd_gain_pct": round(float(gain) * 100, 2),
+                    "vol_ok": True if has_vol else None}
+    state = "expired" if last_day > FTD_MAX_DAY else "attempt"
+    return {**info, "state": state, "rally_day": last_day}
+
+
+def ftd_text(f: dict | None) -> str:
+    if not f or f.get("state") == "unknown":
+        return "FTD: אין מספיק נתונים"
+    st = f["state"]
+    if st == "none":
+        return "אין תיקון פעיל, FTD לא רלוונטי"
+    base = f"בתיקון של {f['dd_pct']:.1f}% מהשיא"
+    if st == "bottoming":
+        return f"{base}, טרם התחיל ניסיון עלייה"
+    if st == "attempt":
+        return f"{base}, ניסיון עלייה ביום {f['rally_day']}, עוד אין FTD"
+    if st == "expired":
+        return f"{base}, ניסיון העלייה עבר {FTD_MAX_DAY} ימים בלי FTD"
+    vol = "נפח גבוה מאתמול" if f.get("vol_ok") else "ללא אימות נפח"
+    return f"FTD אושר ב-{f['ftd_date']} (יום {f['ftd_day']} לניסיון, {f['ftd_gain_pct']:+.1f}%, {vol})"
+
+
 def market_context(benches: dict[str, pd.DataFrame], asof: pd.Timestamp) -> list[dict]:
     out = []
     for sym, label in ((BENCH_US, "S&P 500 (SPY)"), (BENCH_TASE, "ת״א 125")):
@@ -1084,6 +1155,7 @@ def market_context(benches: dict[str, pd.DataFrame], asof: pd.Timestamp) -> list
             "above10": close >= m10, "above30": close >= m30,
             "slope30": m30 / m30_prev - 1 if m30_prev else float("nan"),
             "dist_days": dist,
+            "ftd": follow_through_day(d),
         })
     return out
 
@@ -1098,6 +1170,7 @@ def market_line(m: dict) -> str:
     ]
     dd = m.get("dist_days")
     parts.append(f"{dd} ימי הפצה ב-25 ימים" if dd is not None else "ימי הפצה: אין נתוני נפח")
+    parts.append(ftd_text(m.get("ftd")))
     return f'{m["label"]}: ' + ", ".join(parts)
 
 
@@ -1113,7 +1186,7 @@ def summary_lines(near: list[Hit], broke: list[Hit], market: list[dict]) -> list
         lines.append(f"פריצות טריות ({len(broke)}): {top}. בדוק נפח פריצה לפני כניסה.")
     else:
         lines.append("אין פריצות טריות בשבועיים האחרונים.")
-    lines.append("מצב שוק: " + " | ".join(market_line(m) for m in market) + ". FTD לא מחושב כאן, יש לבדוק ידנית.")
+    lines.append("מצב שוק: " + " | ".join(market_line(m) for m in market) + ".")
     lines.append("תזכורת: סטופ מתחת לשפל ההתכווצות, אידיאלי 5% ומקסימום 8% מהפיבוט. חצי בפריצה בנפח, חצי בפולבק, לא מוסיפים למפסידה.")
     return lines
 
