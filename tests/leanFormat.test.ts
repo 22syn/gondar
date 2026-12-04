@@ -168,29 +168,80 @@ describe('formatLeanReport', () => {
         expect(out).toContain('-18.3%');
     });
 
-    it('renders Silent Watchlist with all 3 sub-sections when present', () => {
+    it('does not send the Silently Watching near-misses to Telegram', () => {
         const r = empty();
+        r.pullbacks.push({
+            stock: stock({ ticker: 'AAPL', pctFromAth: -18, ath: 250, lastPrice: 204 }),
+            signal: { pctFromAth: -18 },
+        });
         r.nearConsolidation.push({
             stock: stock({ ticker: 'COIN' }),
             signal: { window: '1M', baseRangePct: 7, windowHigh: 200, distanceToPivotPct: 1.2 },
         });
-        r.nearVolume.push({
-            stock: stock({ ticker: 'SHOP', rvol: 2.7 }),
-            signal: { rvol: 2.7 },
-        });
-        r.nearPullback.push({
-            stock: stock({ ticker: 'PYPL', pctFromAth: -13.4 }),
-            signal: { pctFromAth: -13.4 },
+        r.nearVolume.push({ stock: stock({ ticker: 'SHOP', rvol: 2.7 }), signal: { rvol: 2.7 } });
+        r.nearPullback.push({ stock: stock({ ticker: 'PYPL', pctFromAth: -13.4 }), signal: { pctFromAth: -13.4 } });
+        const out = formatLeanReport('2026-05-09', r);
+        expect(out).toContain('AAPL');
+        expect(out).not.toContain('Silently Watching');
+        expect(out).not.toContain('COIN');
+        expect(out).not.toContain('SHOP');
+        expect(out).not.toContain('PYPL');
+    });
+
+    it('treats a day with only near-misses as empty', () => {
+        const r = empty();
+        r.nearVolume.push({ stock: stock({ ticker: 'SHOP', rvol: 2.7 }), signal: { rvol: 2.7 } });
+        const out = formatLeanReport('2026-05-09', r);
+        expect(out).toContain('אין איתותים');
+        expect(out).not.toContain('SHOP');
+    });
+
+    it('shows at most 5 stocks per section and summarises the rest', () => {
+        const r = empty();
+        for (let i = 0; i < 8; i++) {
+            r.highVolume.push({
+                stock: stock({ ticker: `V${i}`, rvol: 9 - i * 0.2 }),
+                signal: { level: 'high', climax: false },
+            });
+        }
+        const out = formatLeanReport('2026-05-09', r);
+        for (let i = 0; i < 5; i++) expect(out).toContain(`>V${i}<`);
+        for (let i = 5; i < 8; i++) expect(out).not.toContain(`>V${i}<`);
+        expect(out).toContain('+3 נוספות בדשבורד');
+        expect(out).toContain('נפח גבוה — 3x+</b>  ·  8');
+    });
+
+    it('does not add a +N line when a section fits the cap', () => {
+        const r = empty();
+        for (let i = 0; i < 5; i++) {
+            r.highVolume.push({ stock: stock({ ticker: `V${i}` }), signal: { level: 'high', climax: false } });
+        }
+        expect(formatLeanReport('2026-05-09', r)).not.toContain('נוספות בדשבורד');
+    });
+
+    it('ends a non-empty report with the dashboard link', () => {
+        const r = empty();
+        r.pullbacks.push({
+            stock: stock({ ticker: 'AAPL', pctFromAth: -18, ath: 250, lastPrice: 204 }),
+            signal: { pctFromAth: -18 },
         });
         const out = formatLeanReport('2026-05-09', r);
-        expect(out).toContain('Silently Watching');
-        expect(out).toContain('קרובים לפריצה');
-        expect(out).toContain('COIN');
-        expect(out).toContain('1.2%');
-        expect(out).toContain('כמעט 3x');
-        expect(out).toContain('SHOP');
-        expect(out).toContain('קרובים לאזור pullback');
-        expect(out).toContain('PYPL');
+        expect(out.trimEnd().endsWith('📊 הכל בדשבורד</a>')).toBe(true);
+        expect(out).toContain('radar-dashboard-c9o.pages.dev');
+    });
+
+    it('a stock hidden by the cap in its primary section is not repeated in a later one', () => {
+        const r = empty();
+        for (let i = 0; i < 6; i++) {
+            r.pullbacks.push({ stock: stock({ ticker: `P${i}`, pctFromAth: -16 }), signal: { pctFromAth: -16 } });
+        }
+        // P5 is cut from the pullback section; it also broke out, but must not reappear.
+        r.consolidationBreakouts.push({
+            stock: stock({ ticker: 'P5' }),
+            signal: { window: '3M', baseRangePct: 10, windowHigh: 100 },
+        });
+        const out = formatLeanReport('2026-05-09', r);
+        expect(out).not.toContain('>P5<');
     });
 
     it('hides empty sections (does not render zero-row headers)', () => {
