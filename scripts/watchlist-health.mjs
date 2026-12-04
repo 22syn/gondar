@@ -248,29 +248,30 @@ async function main() {
     if (TELEGRAM) {
         const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const flagged = results.filter((r) => r.ev && r.ev.status !== 'VALID');
-        const lines = [`🩺 <b>בדיקת בריאות Watchlist</b> — ${state.updatedAt ?? ''}`, ''];
+        // Nothing to report -> stay silent (message volume was cut 2026-12-04).
         if (!flagged.length) {
-            lines.push('✅ כל המניות עדיין רלוונטיות — אין מה להסיר.');
-        } else {
-            const by = (s) => flagged.filter((r) => r.ev.status === s);
-            const broke = by('BROKE_DOWN'); const ext = by('EXTENDED'); const stale = by('STALE');
-            if (broke.length) {
-                lines.push('❌ <b>נשברו — יוסרו בסנכרון הקרוב</b>');
-                broke.forEach((r) => lines.push(`  • <code>${esc(r.ticker)}</code> — ${(r.ev.pctNow * 100).toFixed(0)}%`));
-                lines.push('');
-            }
-            if (ext.length) {
-                lines.push('🔥 <b>רצו — מהלך נתפס (לא כניסה)</b>');
-                ext.forEach((r) => lines.push(`  • <code>${esc(r.ticker)}</code> — peak +${(r.ev.pctPeak * 100).toFixed(0)}%`));
-                lines.push('');
-            }
-            if (stale.length) {
-                lines.push('💤 <b>מיושנות (ללא תנועה)</b>');
-                stale.forEach((r) => lines.push(`  • <code>${esc(r.ticker)}</code> — ${r.ev.tdSince} ימים`));
-                lines.push('');
-            }
-            lines.push(`<i>${tally.VALID} מניות עדיין תקינות.</i>`);
+            console.log('✅ All stocks still valid — nothing to send to Telegram.');
+            return;
         }
+        const lines = [`🩺 <b>בדיקת בריאות Watchlist</b> — ${state.updatedAt ?? ''}`, ''];
+        const by = (s) => flagged.filter((r) => r.ev.status === s);
+        const broke = by('BROKE_DOWN'); const ext = by('EXTENDED'); const stale = by('STALE');
+        if (broke.length) {
+            lines.push('❌ <b>נשברו — יוסרו בסנכרון הקרוב</b>');
+            broke.forEach((r) => lines.push(`  • <code>${esc(r.ticker)}</code> — ${(r.ev.pctNow * 100).toFixed(0)}%`));
+            lines.push('');
+        }
+        if (ext.length) {
+            lines.push('🔥 <b>רצו — מהלך נתפס (לא כניסה)</b>');
+            ext.forEach((r) => lines.push(`  • <code>${esc(r.ticker)}</code> — peak +${(r.ev.pctPeak * 100).toFixed(0)}%`));
+            lines.push('');
+        }
+        if (stale.length) {
+            lines.push('💤 <b>מיושנות (ללא תנועה)</b>');
+            stale.forEach((r) => lines.push(`  • <code>${esc(r.ticker)}</code> — ${r.ev.tdSince} ימים`));
+            lines.push('');
+        }
+        lines.push(`<i>${tally.VALID} מניות עדיין תקינות.</i>`);
         await sendTelegram(lines.join('\n'));
         console.log('✅ Sent to Telegram');
     }
