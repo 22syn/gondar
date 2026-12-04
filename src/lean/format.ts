@@ -17,7 +17,10 @@
  *   📈 Consolidation Breakout
  *   🔥 High Volume (3x+)
  *   📉 Healthy Pullback
- *   👁️ Silently Watching (near-misses)
+ *
+ * Compact mode (2026-12-04, to cut Telegram volume): each section shows at most
+ * MAX_PER_SECTION stocks (the list arrives pre-sorted by strength) and the
+ * Silently Watching near-misses are NOT sent — both live on the dashboard.
  */
 import type { StockData } from '../types/index.js';
 import { escapeHtml } from '../utils/escapeHtml.js';
@@ -31,6 +34,10 @@ import type {
     PullbackNearMiss,
     CreepSignal,
 } from './signals.js';
+
+/** Stocks shown per section; the rest is summarised as "+N" and lives on the dashboard. */
+const MAX_PER_SECTION = 5;
+const DASHBOARD_URL = 'https://radar-dashboard-c9o.pages.dev';
 
 export interface LeanScanResult {
     consolidationBreakouts: Array<{ stock: StockData; signal: ConsolidationSignal }>;
@@ -151,6 +158,12 @@ function buildSecondaryBadges(
     return badges.length ? `  ·  <b>${badges.join('  ·  ')}</b>` : '';
 }
 
+/** "+N more" line for a section cut at MAX_PER_SECTION; empty when nothing was hidden. */
+function moreLine(total: number): string {
+    const hidden = total - MAX_PER_SECTION;
+    return hidden > 0 ? `<i>+${hidden} נוספות בדשבורד</i>` : '';
+}
+
 /** Top-level format function. Deduplicates per ticker — same stock appears
  * once, in its primary section, with badges for other matching signals. */
 export function formatLeanReport(date: string, result: LeanScanResult): string {
@@ -181,12 +194,8 @@ export function formatLeanReport(date: string, result: LeanScanResult): string {
         result.highVolume.length +
         result.pullbacks.length +
         result.creep.length;
-    const totalNear =
-        result.nearConsolidation.length +
-        result.nearVolume.length +
-        result.nearPullback.length;
 
-    if (totalReal === 0 && totalNear === 0) {
+    if (totalReal === 0) {
         parts.push(`\n📭 <i>אין איתותים היום — לא breakouts, לא RVOL גבוה, לא pullbacks תקינים.</i>`);
         return parts.join('\n');
     }
@@ -222,13 +231,15 @@ export function formatLeanReport(date: string, result: LeanScanResult): string {
                 `\n📉 <b>Pullback תקין (15-25% מ-52w high)</b>  ·  ${items.length}\n` +
                     `<i>🛑 סטופ −10..−12% / SMA50 · אופק 63 יום (הבור החציוני −8.6% — סטופ −5% נזרק ברעש)</i>\n━━━━━━━━━━━━━━━━━━━━━━`
             );
-            for (const { stock, signal } of items) {
+            for (const { stock, signal } of items.slice(0, MAX_PER_SECTION)) {
                 const reason =
                     `📉 Pullback בריא (${fmtPct(signal.pctFromAth)} מ-ATH $${fmtPrice(stock.ath)}, מעל SMA200)` +
                     buildSecondaryBadges(stock.ticker, 'pullback', result);
                 parts.push(stockBlock(stock, reason));
                 renderedTickers.add(stock.ticker);
             }
+            for (const { stock } of items.slice(MAX_PER_SECTION)) renderedTickers.add(stock.ticker);
+            if (items.length > MAX_PER_SECTION) parts.push(moreLine(items.length));
         }
     }
 
@@ -239,13 +250,15 @@ export function formatLeanReport(date: string, result: LeanScanResult): string {
         const items = result.creep.filter((r) => !renderedTickers.has(r.stock.ticker));
         if (items.length > 0) {
             parts.push(`\n🐢 <b>זחילה שקטה — מוביל על שיא, נפח רדום</b>  ·  ${items.length}\n<i>אופק 63 יום</i>\n━━━━━━━━━━━━━━━━━━━━━━`);
-            for (const { stock, signal } of items) {
+            for (const { stock, signal } of items.slice(0, MAX_PER_SECTION)) {
                 const reason =
                     `🐢 mom63 +${signal.mom63.toFixed(0)}% · ${signal.pctFromAth.toFixed(1)}% מהשיא · RVOL רדום` +
                     buildSecondaryBadges(stock.ticker, 'creep', result);
                 parts.push(stockBlock(stock, reason));
                 renderedTickers.add(stock.ticker);
             }
+            for (const { stock } of items.slice(MAX_PER_SECTION)) renderedTickers.add(stock.ticker);
+            if (items.length > MAX_PER_SECTION) parts.push(moreLine(items.length));
         }
     }
 
@@ -254,13 +267,15 @@ export function formatLeanReport(date: string, result: LeanScanResult): string {
         const items = result.consolidationBreakouts.filter((r) => !renderedTickers.has(r.stock.ticker));
         if (items.length > 0) {
             parts.push(`\n📈 <b>פריצת קונסולידציה</b>  ·  ${items.length}\n━━━━━━━━━━━━━━━━━━━━━━`);
-            for (const { stock, signal } of items) {
+            for (const { stock, signal } of items.slice(0, MAX_PER_SECTION)) {
                 const reason =
                     `📈 שובר בסיס ${signal.window} (טווח ${signal.baseRangePct.toFixed(1)}%, פיבוט $${fmtPrice(signal.windowHigh)})` +
                     buildSecondaryBadges(stock.ticker, 'breakout', result);
                 parts.push(stockBlock(stock, reason));
                 renderedTickers.add(stock.ticker);
             }
+            for (const { stock } of items.slice(MAX_PER_SECTION)) renderedTickers.add(stock.ticker);
+            if (items.length > MAX_PER_SECTION) parts.push(moreLine(items.length));
         }
     }
 
@@ -269,7 +284,7 @@ export function formatLeanReport(date: string, result: LeanScanResult): string {
         const items = result.highVolume.filter((r) => !renderedTickers.has(r.stock.ticker));
         if (items.length > 0) {
             parts.push(`\n🔥 <b>נפח גבוה — 3x+</b>  ·  ${items.length}\n━━━━━━━━━━━━━━━━━━━━━━`);
-            for (const { stock, signal } of items) {
+            for (const { stock, signal } of items.slice(0, MAX_PER_SECTION)) {
                 const dir = volumeDirection(stock);
                 const extreme = signal.level === 'extreme' ? '⚡ EXTREME ' : '';
                 // A-tier (2026-07-08 study): Stage2 leader near highs — 2x forward returns.
@@ -282,74 +297,14 @@ export function formatLeanReport(date: string, result: LeanScanResult): string {
                 parts.push(stockBlock(stock, reason));
                 renderedTickers.add(stock.ticker);
             }
+            for (const { stock } of items.slice(MAX_PER_SECTION)) renderedTickers.add(stock.ticker);
+            if (items.length > MAX_PER_SECTION) parts.push(moreLine(items.length));
         }
     }
 
-    // 4. Silent Watchlist — only stocks that did NOT fire any real signal.
-    //    Within near-misses, also dedup with same priority.
-    const nearRendered = new Set<string>();
-    const nearC = result.nearConsolidation.filter((r) => !renderedTickers.has(r.stock.ticker));
-    const nearP = result.nearPullback.filter((r) => !renderedTickers.has(r.stock.ticker));
-    const nearV = result.nearVolume.filter((r) => !renderedTickers.has(r.stock.ticker));
-
-    const nearTotal = new Set([
-        ...nearC.map((r) => r.stock.ticker),
-        ...nearP.map((r) => r.stock.ticker),
-        ...nearV.map((r) => r.stock.ticker),
-    ]).size;
-
-    if (nearTotal > 0) {
-        parts.push(`\n👁️ <b>Silently Watching</b>  ·  ${nearTotal}\n━━━━━━━━━━━━━━━━━━━━━━`);
-
-        const buildNearBadges = (ticker: string, primary: 'breakout' | 'volume' | 'pullback'): string => {
-            const badges: string[] = [];
-            if (primary !== 'breakout') {
-                const r = result.nearConsolidation.find((x) => x.stock.ticker === ticker);
-                if (r) badges.push(`+ 📈 ${r.signal.distanceToPivotPct.toFixed(1)}% מתחת לפיבוט`);
-            }
-            if (primary !== 'pullback') {
-                const r = result.nearPullback.find((x) => x.stock.ticker === ticker);
-                if (r) badges.push(`+ 📉 ${fmtPct(r.signal.pctFromAth)}`);
-            }
-            if (primary !== 'volume') {
-                const r = result.nearVolume.find((x) => x.stock.ticker === ticker);
-                if (r) badges.push(`+ 🔥 ${fmtRvol(r.signal.rvol)}`);
-            }
-            return badges.length ? `  ·  <b>${badges.join('  ·  ')}</b>` : '';
-        };
-
-        const itemsC = nearC.filter((r) => !nearRendered.has(r.stock.ticker));
-        if (itemsC.length > 0) {
-            parts.push(`\n<b>📈 קרובים לפריצה:</b>`);
-            for (const { stock, signal } of itemsC) {
-                const reason =
-                    `📈 בסיס ${signal.window}, ${signal.distanceToPivotPct.toFixed(1)}% מתחת לפיבוט $${fmtPrice(signal.windowHigh)}` +
-                    buildNearBadges(stock.ticker, 'breakout');
-                parts.push(stockBlock(stock, reason));
-                nearRendered.add(stock.ticker);
-            }
-        }
-        const itemsP = nearP.filter((r) => !nearRendered.has(r.stock.ticker));
-        if (itemsP.length > 0) {
-            parts.push(`\n<b>📉 קרובים לאזור pullback:</b>`);
-            for (const { stock, signal } of itemsP) {
-                const reason =
-                    `📉 קרוב ל-pullback band (${fmtPct(signal.pctFromAth)} מ-ATH)` +
-                    buildNearBadges(stock.ticker, 'pullback');
-                parts.push(stockBlock(stock, reason));
-                nearRendered.add(stock.ticker);
-            }
-        }
-        const itemsV = nearV.filter((r) => !nearRendered.has(r.stock.ticker));
-        if (itemsV.length > 0) {
-            parts.push(`\n<b>🔥 כמעט 3x:</b>`);
-            for (const { stock, signal } of itemsV) {
-                const reason = `🔥 כמעט 3x (${fmtRvol(signal.rvol)})` + buildNearBadges(stock.ticker, 'volume');
-                parts.push(stockBlock(stock, reason));
-                nearRendered.add(stock.ticker);
-            }
-        }
-    }
+    // Silently Watching (near-misses) is deliberately not sent to Telegram any
+    // more: those stocks have no real signal yet. They stay on the dashboard.
+    parts.push(`\n<a href="${DASHBOARD_URL}">📊 הכל בדשבורד</a>`);
 
     return parts.join('\n');
 }
