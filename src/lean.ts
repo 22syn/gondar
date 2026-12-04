@@ -401,7 +401,15 @@ async function main(): Promise<void> {
                 // requires watchAlertable: a climax-only crossing stays on the
                 // dashboard but is not worth an interruption (33% precision vs a
                 // 31% base rate — see watchAlertable's contract).
-                if (fragility?.crossedUp) {
+                // Off by default since 2026-12-04 (dashboard only): the Fragility panel
+                // already shows the crossing. LEAN_TELEGRAM_FRAGILITY=1 brings the
+                // messages back.
+                const sendFragilityAlerts = process.env.LEAN_TELEGRAM_FRAGILITY === '1';
+                if (!sendFragilityAlerts) {
+                    if (fragility?.crossedUp || fragility?.core3CrossedUp) {
+                        logger.info('📭 Fragility crossing not sent to Telegram (dashboard only) — set LEAN_TELEGRAM_FRAGILITY=1 to enable');
+                    }
+                } else if (fragility?.crossedUp) {
                     try {
                         await sendTelegramMessage(formatFragilityAlert(fragility));
                         logger.info('⚠️ Fragility crossing alert sent to Telegram');
