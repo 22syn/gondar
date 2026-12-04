@@ -308,19 +308,27 @@ async function main(): Promise<void> {
             logger.warn(`⚠️ dashboard rows emit failed: ${(e as Error).message}`);
         }
 
-        // Format + send (chunked — Telegram's hard limit is 4096 chars per message)
-        const message = formatLeanReport(scanDate, result);
-        const chunks = chunkMessage(message);
-        logger.info(`📤 Sending lean report (${chunks.length} chunk${chunks.length > 1 ? 's' : ''})...`);
-        if (!process.env.DRY_RUN) {
-            for (let i = 0; i < chunks.length; i++) {
-                if (i > 0) await new Promise((r) => setTimeout(r, 1200)); // gentle rate-limit
-                await sendTelegramMessage(chunks[i]!);
-            }
-            logger.info('✉️ Lean report sent to Telegram');
+        // The daily Lean report is no longer sent to Telegram (2026-12-04): everything
+        // lives on the dashboard. Set LEAN_TELEGRAM_REPORT=1 to bring the message back
+        // (formatter and chunking are kept for that). DRY_RUN still prints it to the log.
+        const sendReport = process.env.LEAN_TELEGRAM_REPORT === '1';
+        if (!sendReport && !process.env.DRY_RUN) {
+            logger.info('📭 Lean Telegram report disabled (dashboard only) — set LEAN_TELEGRAM_REPORT=1 to enable');
         } else {
-            logger.info('(DRY_RUN=1 — skipping Telegram send)');
-            console.log('\n' + message.replace(/<[^>]+>/g, ''));
+            // Format + send (chunked — Telegram's hard limit is 4096 chars per message)
+            const message = formatLeanReport(scanDate, result);
+            const chunks = chunkMessage(message);
+            if (!process.env.DRY_RUN) {
+                logger.info(`📤 Sending lean report (${chunks.length} chunk${chunks.length > 1 ? 's' : ''})...`);
+                for (let i = 0; i < chunks.length; i++) {
+                    if (i > 0) await new Promise((r) => setTimeout(r, 1200)); // gentle rate-limit
+                    await sendTelegramMessage(chunks[i]!);
+                }
+                logger.info('✉️ Lean report sent to Telegram');
+            } else {
+                logger.info('(DRY_RUN=1 — skipping Telegram send)');
+                console.log('\n' + message.replace(/<[^>]+>/g, ''));
+            }
         }
 
         // RS snapshot -> D1. Deliberately AFTER the Telegram send: ingestRsToD1
