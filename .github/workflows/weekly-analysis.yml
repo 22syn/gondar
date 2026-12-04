@@ -1,7 +1,8 @@
 name: Weekly Criteria Analysis
 
-# Re-runs analyze-criteria-importance.ts on the accumulated monitor history,
-# posts a compact summary to Telegram, and commits the updated CSV. Intended
+# Re-runs analyze-criteria-importance.ts on the accumulated monitor history
+# and commits the updated CSV (no Telegram summary since 2026-12-04, to cut
+# message volume; failures still alert). Intended
 # as the long-term feedback loop for tuning the radar (per
 # docs/criteria-analysis-2026-05-05.md "Re-evaluation cadence").
 
@@ -38,15 +39,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run criteria importance analysis (sends Telegram summary)
+      - name: Run criteria importance analysis
         env:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
-          # Tells the script to send a Telegram summary at the end.
-          WEEKLY_ANALYSIS: '1'
+          # WEEKLY_ANALYSIS is deliberately NOT set: the script sends its Telegram
+          # summary only when that is '1' (or with --telegram). The CSV is still
+          # written and committed below.
         run: npm run analyze-criteria-importance
 
       - name: Commit-back criteria-importance.csv
