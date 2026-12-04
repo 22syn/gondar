@@ -147,27 +147,6 @@ jobs:
           cd dashboard && npm ci
           npx tsx scripts/seed.ts ../results
 
-      - name: Telegram dashboard pointer
-        # Skip on the 23:45 refresh run — it silently replaces the day's D1
-        # rows with settled closes; only the primary 20:15 run notifies.
-        # Also skip on a dry-run dispatch: this is the SECOND Telegram path in
-        # the job, so silencing only DRY_RUN above would still have messaged the
-        # channel on every manual verification run.
-        if: >-
-          success() && env.CF_API_TOKEN != ''
-          && github.event.schedule != '45 23 * * 1-5'
-          && !inputs.dry_run
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          DATE=$(find results -maxdepth 1 -name 'dashboard-*.json' -printf '%f\n' | sort | tail -1 | sed 's/dashboard-//;s/\.json//')
-          HI=$(jq '[.[]|select(.score>=70)]|length' "results/dashboard-${DATE}.json")
-          TOT=$(jq 'length' "results/dashboard-${DATE}.json")
-          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
-            --data-urlencode "text=🪶 Lean ${DATE}: ${HI} בשכנוע גבוה · ${TOT} סיגנלים → https://radar-dashboard-c9o.pages.dev"
-
       # oos_log.csv is append-only and is the ONLY frozen record behind the
       # Purple Fragility gauge — D1 gets recomputed, this does not. It has to
       # survive the runner, so it gets committed back to stable.
