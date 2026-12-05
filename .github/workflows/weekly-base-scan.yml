@@ -1,8 +1,10 @@
 name: Weekly Base Scan
 
 # Saturday 20:00 Israel time. Finds long flat-top bases coiled just under a
-# breakout (Weinstein / Minervini / O'Neil) and sends the Hebrew RTL PDF report
-# to the same Telegram chat as the other radars. Code: scripts/base-scan/.
+# breakout (Weinstein / Minervini / O'Neil), renders the Hebrew RTL PDF (kept as
+# a workflow artifact) and pushes the rows to the dashboard "בסיסים" tab. Nothing
+# is sent to Telegram any more (2026-12-05) except a failure alert.
+# Code: scripts/base-scan/.
 #
 # Israel switches between UTC+2 and UTC+3, so the job is scheduled at both
 # 17:00 and 18:00 UTC and the first step exits unless it is 20:00 in Jerusalem.
@@ -16,12 +18,6 @@ on:
     - cron: '0 17 * * 6'
     - cron: '0 18 * * 6'
   workflow_dispatch:
-    inputs:
-      send:
-        description: 'Send the PDF to Telegram'
-        type: boolean
-        required: false
-        default: false
 
 jobs:
   scan:
@@ -65,13 +61,7 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         env:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          SEND_FLAG: ${{ (github.event_name == 'schedule' || inputs.send) && '--send' || '' }}
-        run: |
-          args=()
-          if [ -n "$SEND_FLAG" ]; then args+=("$SEND_FLAG"); fi
-          python scripts/base-scan/scan.py "${args[@]}"
+        run: python scripts/base-scan/scan.py
 
       # Rows for the dashboard's "בסיסים" tab (own tables base_scan / base_scan_meta,
       # never mixed with the daily lean_signals). Runs after the scan step, so a
@@ -94,3 +84,14 @@ jobs:
           path: scripts/base-scan/out/*.pdf
           if-no-files-found: ignore
           retention-days: 30
+
+      - name: Notify Telegram on failure
+        if: steps.gate.outputs.run == 'true' && failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+            curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              -d "chat_id=${TELEGRAM_CHAT_ID}&text=⚠️ Weekly Base Scan failed. Check GitHub Actions."
+          fi
