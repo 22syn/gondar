@@ -7,7 +7,7 @@
  * Usage:
  *   npx tsx scripts/export-tv-cookies.ts
  *   # Copy the output, then:
- *   gh secret set TV_COOKIES --body "<paste output>" --repo KobiHaz/StockMarketBot
+ *   gh secret set TV_COOKIES --body "<paste output>" --repo 22syn/gondar
  */
 import { chromium } from 'playwright';
 import path from 'node:path';
@@ -28,7 +28,7 @@ async function main() {
     const b64 = Buffer.from(JSON.stringify(cookies)).toString('base64');
     process.stdout.write(b64 + '\n');
     process.stderr.write(`✓ Exported ${cookies.length} cookies. Paste into GitHub Secret "TV_COOKIES".\n`);
-    process.stderr.write('  gh secret set TV_COOKIES --body "<paste>" --repo KobiHaz/StockMarketBot\n');
+    process.stderr.write('  gh secret set TV_COOKIES --body "<paste>" --repo 22syn/gondar\n');
 }
 
 main().catch((e) => { process.stderr.write(String(e) + '\n'); process.exit(1); });
