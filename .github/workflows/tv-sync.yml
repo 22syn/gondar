@@ -188,6 +188,19 @@ jobs:
           echo "::error::Failed to push tv-state.json after 5 attempts"
           exit 1
 
+      # The dashboard's watchlist tab reads this from D1 (table tv_state). It used
+      # to fetch results/tv-state.json from raw.githubusercontent.com, which stops
+      # working once the repo is private. Runs on every sync, including when the
+      # file is unchanged: the push is idempotent and refreshes ingested_at.
+      # CF_* are step-level on purpose: only this step needs them.
+      - name: Push tv-state to dashboard D1
+        if: success() && hashFiles('results/tv-state.json') != ''
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+        run: python3 scripts/push_tv_state_d1.py results/tv-state.json
+
       - name: Notify Telegram on failure
         if: failure()
         env:
