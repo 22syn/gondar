@@ -1128,6 +1128,8 @@ async function main() {
             ? [resolveSingleListTask()]
             : DEFAULT_TARGETS;
 
+        let listsSynced = 0;
+        let listsFailed = 0;
         for (const t of tasks) {
             let resolvedFile: string | null;
             if (SINGLE_LIST_MODE && WATCHLIST_FILE_EXPLICIT) {
@@ -1165,6 +1167,9 @@ async function main() {
             }
             if (listOk === null) {
                 log(`  ⚠️ "${t.name}" timed out/failed twice — skipping.`);
+                listsFailed++;
+            } else {
+                listsSynced++;
             }
         }
 
@@ -1203,6 +1208,14 @@ async function main() {
             } catch (e) {
                 log(`⚠️ Could not write tv-state.json: ${(e as Error).message}`);
             }
+        }
+        // Fail loud when TradingView accepted nothing. Until 2026-12-06 a dead
+        // session (lists "not found", create timed out) still ended green, so
+        // tv-state.json sat frozen for three months with no alert. One flaky
+        // list stays a warning; zero lists synced is a failure.
+        if (listsFailed > 0 && listsSynced === 0) {
+            log(`❌ No watchlist synced (${listsFailed} failed) — TradingView session likely expired. Refresh the TV_COOKIES secret.`);
+            process.exitCode = 1;
         }
     } catch (e) {
         log(`❌ Error: ${(e as Error).message}`);
