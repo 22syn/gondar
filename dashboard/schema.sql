@@ -72,3 +72,12 @@ CREATE TABLE IF NOT EXISTS base_scan_series (
   series TEXT NOT NULL,
   PRIMARY KEY (scan_date, ticker)
 );
+
+-- Current TradingView watchlists, one row (id pinned to 1) holding tv-state.json.
+-- Written by scripts/push_tv_state_d1.py (tv-sync workflow on main) after every
+-- sync; served by /api/watchlist. The DDL there must stay identical to this.
+CREATE TABLE IF NOT EXISTS tv_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  payload TEXT NOT NULL,
+  ingested_at TEXT
+);
