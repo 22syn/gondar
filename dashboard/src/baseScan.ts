@@ -63,10 +63,27 @@ export function buildBaseScanSeriesQuery(date: string, ticker: string): Query {
   return { sql: 'SELECT series FROM base_scan_series WHERE scan_date = ? AND ticker = ?', params: [date, ticker] };
 }
 
+export function buildBaseScanAllSeriesQuery(date: string): Query {
+  return { sql: 'SELECT ticker, series FROM base_scan_series WHERE scan_date = ?', params: [date] };
+}
+
+/** Ticker -> series for one scan; rows that cannot be parsed are left out. */
+export function parseAllSeries(rows: readonly { ticker: string; series: string }[]): Record<string, BaseSeries> {
+  const out: Record<string, BaseSeries> = {};
+  for (const r of rows) {
+    const s = parseSeries(r.series);
+    if (s) out[r.ticker] = s;
+  }
+  return out;
+}
+
 /** Weekly chart series as stored by the scanner; null when the stored text is not usable. */
 export interface BaseSeries {
   d: string[]; c: (number | null)[]; m10: (number | null)[]; m30: (number | null)[];
   adv50: number | null; rs_10w_pct: number | null; mas_ok: number; ma30w_ok: number; first_touch: string;
+  /** Candles and volume; missing in scans stored before 2026-12-07. */
+  o?: (number | null)[]; h?: (number | null)[]; l?: (number | null)[]; v?: (number | null)[];
+  name?: string | null;
 }
 
 export function parseSeries(raw: string | null | undefined): BaseSeries | null {
@@ -75,7 +92,11 @@ export function parseSeries(raw: string | null | undefined): BaseSeries | null {
     const v = JSON.parse(raw) as Partial<BaseSeries>;
     const ok = Array.isArray(v.d) && Array.isArray(v.c) && v.d.length === v.c.length
       && Array.isArray(v.m10) && v.m10.length === v.d.length && Array.isArray(v.m30) && v.m30.length === v.d.length;
-    return ok ? (v as BaseSeries) : null;
+    if (!ok) return null;
+    const n = (v.d as string[]).length;
+    const candles = [v.o, v.h, v.l, v.v].every((a) => Array.isArray(a) && a.length === n);
+    if (!candles) { delete v.o; delete v.h; delete v.l; delete v.v; }
+    return v as BaseSeries;
   } catch (e) {
     console.error('base_scan_series.series is not valid JSON', e);
     return null;
