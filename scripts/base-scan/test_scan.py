@@ -241,5 +241,45 @@ def test_stronger_rs_always_scores_higher_all_else_equal():
     def hit(rs10):
         return NS(bucket="near", pct_from_pivot=-0.05, base_weeks=40,
                   base_depth=0.2, touches=3, ma={}, contraction={}, rs={"rs_10w": rs10, "rs_improving": rs10 > 0},
-                  stage_name="2", stage=2, stop_wide=False, stop_pct_from_pivot=0.04, deep=False, low_liquidity=False)
+                  stage_name="2", stage=2, stop_wide=False, stop_pct_from_pivot=0.04, deep=False, low_liquidity=False, prior_up=float("nan"))
     assert scan.score_hit(hit(0.20)) > scan.score_hit(hit(0.05)) > scan.score_hit(hit(-0.10))
+
+
+def _score(**kw):
+    from types import SimpleNamespace as NS
+    base = dict(bucket="near", pct_from_pivot=-0.08, base_weeks=40, base_depth=0.2, touches=3, ma={},
+                contraction={}, rs={}, stage_name="2", stage=2, stop_wide=False, stop_pct_from_pivot=0.04,
+                deep=False, low_liquidity=False, prior_up=0.0)
+    return scan.score_hit(NS(**{**base, **kw}))
+
+
+def test_shorter_bases_outrank_long_ones():
+    assert _score(base_weeks=20) > _score(base_weeks=50) > _score(base_weeks=150)
+
+
+def test_prior_uptrend_and_closeness_to_the_pivot_raise_the_score():
+    assert _score(prior_up=0.31) > _score(prior_up=0.29) == _score(prior_up=float("nan"))
+    assert _score(pct_from_pivot=-0.05) - _score(pct_from_pivot=-0.06) >= 8
+
+
+def test_prior_uptrend_measures_the_weeks_before_the_base():
+    w = _weekly([100.0] * 60)
+    w.loc[w.index[:26], "Close"] = np.linspace(50, 75, 26)
+    assert scan.prior_uptrend(w, w.index[26]) == 0.5
+    assert np.isnan(scan.prior_uptrend(w, w.index[10]))
+
+
+def test_prior_uptrend_is_tagged_and_converging_averages_no_longer_filter():
+    hit = _analyze(_flat_top(97.0))
+    assert hit is not None and hit.bucket == "near"
+    assert "ממוצעים לא מתכנסים" not in hit.filters_failed
+    assert (scan.PRIOR_UPTREND_NOTE in hit.notes) == (hit.prior_up >= 0.30)
+    d = _daily_from_weekly_closes(_flat_top(97.0))
+    hit.ma["mas_converge_or_flat"] = False
+    real = scan.ma_state
+    scan.ma_state = lambda daily, weekly: {**real(daily, weekly), "mas_converge_or_flat": False}
+    try:
+        again = scan.analyze_ticker("T", d, d.index[-1], [], "T", None)
+    finally:
+        scan.ma_state = real
+    assert again.filters_failed == hit.filters_failed

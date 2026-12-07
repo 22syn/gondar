@@ -74,6 +74,9 @@ NEAR_PIVOT_PCT = 0.10            # price must be within 10% below the ceiling
 BREAKOUT_LOOKBACK_WEEKS = 2      # fresh breakout window
 BREAKOUT_EXTEND_MAX = 0.15       # ignore breakouts already extended >15%
 BREAKOUT_VOL_MIN = 1.5           # breakout-day volume / 50-day average for a true stage 2A
+PRIOR_UPTREND_WEEKS = 26         # closes before the first touch used to measure the run-up
+PRIOR_UPTREND_MIN = 0.30         # run-up that earns the tag and score points
+NEAR_TIGHT_PCT = 0.05            # this close under the pivot ranks well above the rest
 DEPTH_FLAG = 0.35                # flag bases deeper than 35%
 DEPTH_MAX = 0.70                 # hard cap (deeper than this is not a base)
 MA200_SLOPE_DAYS = 21            # 200-MA slope lookback
@@ -757,6 +760,17 @@ def breakout_volume_ratio(daily: pd.DataFrame, ceiling: float, after: pd.Timesta
     return float(daily["Volume"].iloc[i]) / base
 
 
+PRIOR_UPTREND_NOTE = "עלייה של 30%+ לפני הבסיס"
+
+
+def prior_uptrend(weekly: pd.DataFrame, first_touch: pd.Timestamp) -> float:
+    """Price change over the PRIOR_UPTREND_WEEKS weekly closes before the base started."""
+    before = weekly.loc[weekly.index < first_touch, "Close"]
+    if len(before) < PRIOR_UPTREND_WEEKS:
+        return float("nan")
+    return float(before.iloc[-1] / before.iloc[-PRIOR_UPTREND_WEEKS] - 1)
+
+
 def daily_rvol(daily: pd.DataFrame) -> float:
     if daily is None or len(daily) < RVOL_AVG_DAYS + 2:
         return float("nan")
@@ -797,6 +811,7 @@ class Hit:
     low_liquidity: bool
     adv50: float = float("nan")
     breakout_vol_ratio: float = float("nan")
+    prior_up: float = float("nan")
     filters_failed: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
@@ -827,12 +842,12 @@ def score_hit(h: Hit) -> float:
     s = 0.0
     dist = h.pct_from_pivot  # negative = below pivot
     if h.bucket == "near":
-        if -0.04 <= dist <= 0:
-            s += 20
-        elif -0.07 <= dist < -0.04:
-            s += 16
+        if -NEAR_TIGHT_PCT <= dist <= 0:
+            s += 32
+        elif -0.07 <= dist < -NEAR_TIGHT_PCT:
+            s += 14
         elif -NEAR_PIVOT_PCT <= dist < -0.07:
-            s += 11
+            s += 10
         else:
             s += 6
     else:
@@ -843,15 +858,17 @@ def score_hit(h: Hit) -> float:
         else:
             s += 4
 
+    # backtest 2020-2026: bases over 65 weeks did worst, 13-26 weeks best
     w = h.base_weeks
-    if w >= 100:
+    if w <= 26:
         s += 20
-    elif w >= 52:
+    elif w <= 65:
         s += 16
-    elif w >= 26:
-        s += 12
     else:
-        s += 8
+        s += 6
+
+    if h.prior_up >= PRIOR_UPTREND_MIN:
+        s += 20
 
     d = h.base_depth
     if 0.12 <= d <= 0.25:
@@ -1024,12 +1041,14 @@ def analyze_ticker(
             failed.append("אין ייבוש נפח")
         if not rs.get("rs_improving"):
             failed.append("חוזק יחסי חלש")
-        if not ma.get("mas_converge_or_flat"):
-            failed.append("ממוצעים לא מתכנסים")
         if not ma.get("ma30w_ok"):
             failed.append("ממוצע 30 שבועות לא שטוח/עולה")
 
+    run_up = prior_uptrend(weekly, first_touch)
+
     notes = []
+    if run_up >= PRIOR_UPTREND_MIN:
+        notes.append(PRIOR_UPTREND_NOTE)
     if depth > DEPTH_FLAG:
         notes.append("בסיס עמוק")
     if stop_wide:
@@ -1076,6 +1095,7 @@ def analyze_ticker(
         low_liquidity=low_liq,
         adv50=adv,
         breakout_vol_ratio=bo_ratio,
+        prior_up=run_up,
         filters_failed=failed,
         notes=notes,
     )
@@ -1444,6 +1464,8 @@ def build_html(
             flags.append(pill("מחזור יבש", "mid"))
         if hit.rs.get("rs_improving"):
             flags.append(pill("כוח יחסי", "green"))
+        if hit.prior_up >= PRIOR_UPTREND_MIN:
+            flags.append(pill(PRIOR_UPTREND_NOTE, "green"))
         if hit.stop_wide:
             flags.append(pill("סיכון גבוה מדי", "red"))
         if hit.low_liquidity:
