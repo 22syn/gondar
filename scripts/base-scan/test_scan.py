@@ -66,12 +66,64 @@ def test_dryup_needs_recent_volume_below_85pct():
     assert not bool(scan.contraction_and_volume(w, w.index[0])["dryup"])
 
 
-def test_breakout_volume_ratio():
+def test_breakout_volume_ratio_is_the_breakout_day_not_the_loudest_day():
     idx = pd.bdate_range("2025-01-01", periods=80)
+    close = np.full(80, 9.0)
+    close[-4:] = 11.0                 # breaks the ceiling of 10 on day -4
     vol = np.full(80, 100.0)
-    vol[-3] = 400.0
-    d = pd.DataFrame({"Open": 1, "High": 1, "Low": 1, "Close": 1, "Volume": vol}, index=idx)
-    assert scan.breakout_volume_ratio(d) == 4.0
+    vol[-4] = 120.0
+    vol[-2] = 900.0                   # louder, but not the breakout day
+    d = pd.DataFrame({"Open": close, "High": close, "Low": close, "Close": close, "Volume": vol}, index=idx)
+    assert scan.breakout_volume_ratio(d, 10.0, idx[-10]) == 1.2
+    assert np.isnan(scan.breakout_volume_ratio(d, 12.0, idx[-10]))
+
+
+def _daily_from_weekly_closes(closes, breakout_volume=1000.0):
+    """One flat week of daily bars per weekly close; High = Close * 1.01."""
+    idx = pd.bdate_range("2018-01-01", periods=len(closes) * 5)
+    c = np.repeat(np.array(closes, float), 5)
+    d = pd.DataFrame({"Open": c, "High": c * 1.01, "Low": c * 0.99, "Close": c, "Volume": 1000.0}, index=idx)
+    d.loc[d.index[-5], "Volume"] = breakout_volume
+    return d
+
+
+def _flat_top(last, base_len=60, run_up=60):
+    """Run-up, a base under 101 (two touches of close 100), then the given last weekly close."""
+    base = list(np.linspace(94.0, 96.0, base_len))   # gently rising, a flat tie would read as stage 3
+    base[2] = 100.0
+    base[30] = 100.0
+    return list(np.linspace(60, 94, run_up)) + base + [last]
+
+
+def _analyze(closes, **kw):
+    d = _daily_from_weekly_closes(closes, **kw)
+    return scan.analyze_ticker("T", d, d.index[-1], [], "T", None)
+
+
+def test_only_a_high_volume_breakout_is_stage_2a():
+    strong = _analyze(_flat_top(104.0), breakout_volume=3000.0)
+    weak = _analyze(_flat_top(104.0), breakout_volume=1000.0)
+    assert strong.bucket == weak.bucket == "breakout"
+    assert strong.stage_name == "2A"
+    assert weak.stage_name != "2A"
+
+
+def test_breakout_that_fell_back_under_the_pivot_is_dropped():
+    assert _analyze(_flat_top(104.0)[:-1] + [104.0, 97.0]) is None
+
+
+def test_base_is_never_longer_than_the_maximum():
+    closes = [100.0] + list(np.linspace(60, 93, 40)) + list(np.linspace(94, 96, 300)) + [97.0]
+    closes[-250] = closes[-100] = 100.0
+    hit = _analyze(closes)
+    assert hit is not None
+    assert hit.base_weeks <= scan.MAX_BASE_WEEKS
+
+
+def test_stacked_uptrend_alone_is_not_converging_or_flat():
+    d = _daily_from_weekly_closes(list(np.linspace(50, 200, 80)))
+    ma = scan.ma_state(d, scan.to_weekly(d))
+    assert ma["stacked"] and not ma["mas_converge_or_flat"]
 
 
 def test_universe_skips_indices_and_duplicates(tmp_path):
@@ -187,7 +239,7 @@ def test_stronger_rs_always_scores_higher_all_else_equal():
     from types import SimpleNamespace as NS
 
     def hit(rs10):
-        return NS(bucket="near", pct_from_pivot=-0.05, pullback_after_break=False, base_weeks=40,
+        return NS(bucket="near", pct_from_pivot=-0.05, base_weeks=40,
                   base_depth=0.2, touches=3, ma={}, contraction={}, rs={"rs_10w": rs10, "rs_improving": rs10 > 0},
                   stage_name="2", stage=2, stop_wide=False, stop_pct_from_pivot=0.04, deep=False, low_liquidity=False)
     assert scan.score_hit(hit(0.20)) > scan.score_hit(hit(0.05)) > scan.score_hit(hit(-0.10))
