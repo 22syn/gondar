@@ -26,6 +26,9 @@
     : (signed && Number(v) > 0 ? '+' : '') + Number(v).toFixed(1) + '%');
   const yesNo = (v) => (v ? 'כן' : 'לא');
   const BREAKOUT_VOL_MIN = 1.5; // same threshold as scripts/base-scan/scan.py
+  const UPTREND_NOTE = 'עלייה של 30%+ לפני הבסיס'; // same text as scan.py PRIOR_UPTREND_NOTE
+  const uptrendTag = (r) => (String(r.notes || '').includes(UPTREND_NOTE)
+    ? `<p class="bs-tags"><span class="bs-tag">${esc(UPTREND_NOTE)}</span></p>` : '');
   const LEGEND = '<p class="bs-legend"><span class="bs-key bs-key--pivot">תקרה (פיבוט)</span>'
     + '<span class="bs-key bs-key--stop">סטופ</span><span class="bs-key bs-key--ma30">ממוצע 30 שבועות</span>'
     + '<span>למטה: נפח שבועי</span></p>';
@@ -128,7 +131,7 @@
     return `<article class="bs-card bs-row" tabindex="0" data-tk="${esc(r.ticker)}" title="לחץ להגדלה ופרטים">`
       + `<div class="bs-card-head"><div><b class="bs-tk">${ltr(r.ticker)}</b>${nameLine(r.ticker)}</div>`
       + `<span class="bs-score">${num(r.score, 0)}</span></div>`
-      + `<div class="bs-facts-line">${facts}</div>${body}`
+      + `<div class="bs-facts-line">${facts}</div>${uptrendTag(r)}${body}`
       + (warn.length ? `<p class="bs-warn bs-flags">${esc(warn.join(' | '))}</p>` : '')
       + '</article>';
   }
@@ -386,6 +389,7 @@
       + line('נפח ממוצע 50 יום', `${ltr(adv)}${r.low_liquidity ? ' (נמוך)' : ''}`, r.low_liquidity ? 'bs-warn' : '')
       + line('נפח פריצה', r.breakout_vol_ratio == null ? '—' : ltr('x' + Number(r.breakout_vol_ratio).toFixed(1)))
       + '</div>'
+      + uptrendTag(r)
       + (fl.length ? `<p class="bs-warn bs-flags">${esc(fl.join(' | '))}</p>` : '')
       + (r.filters_failed ? `<p class="bs-warn bs-flags">פילטר שנכשל: ${esc(r.filters_failed)}</p>` : '')
       + `<a class="bs-tv" href="https://www.tradingview.com/chart/?symbol=${tvSymbol}" target="_blank" rel="noopener noreferrer">פתח ב-TradingView</a>`;

@@ -83,3 +83,5 @@
 .bs-key--pivot::before { border-color: #ffd166; border-top-style: dashed; }
 .bs-key--stop::before { border-color: #ff5c6c; border-top-style: dotted; }
 .bs-key--ma30::before { border-color: #ffa940; }
+.bs-tags { margin: 0 0 6px; }
+.bs-tag { border: 1px solid var(--up); color: var(--up); border-radius: 999px; padding: 1px 9px; font-size: var(--fs-xs); }
