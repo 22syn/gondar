@@ -73,6 +73,7 @@ MIN_TOUCH_SEPARATION_WEEKS = 3
 NEAR_PIVOT_PCT = 0.10            # price must be within 10% below the ceiling
 BREAKOUT_LOOKBACK_WEEKS = 2      # fresh breakout window
 BREAKOUT_EXTEND_MAX = 0.15       # ignore breakouts already extended >15%
+BREAKOUT_VOL_MIN = 1.5           # breakout-day volume / 50-day average for a true stage 2A
 DEPTH_FLAG = 0.35                # flag bases deeper than 35%
 DEPTH_MAX = 0.70                 # hard cap (deeper than this is not a base)
 MA200_SLOPE_DAYS = 21            # 200-MA slope lookback
@@ -627,12 +628,12 @@ def ma_state(daily: pd.DataFrame, weekly: pd.DataFrame) -> dict:
         fifty_near_or_above = s50 >= s150 * (1.0 - MA50_NEAR_PCT)
 
     spread = float("nan")
-    vals = [x for x in (s50, s150, s200) if np.isfinite(x) and x > 0]
+    vals = [x for x in (s10w, s30w, s50, s150, s200) if np.isfinite(x) and x > 0]
     if len(vals) >= 2:
         spread = (max(vals) - min(vals)) / min(vals)
     converging = bool(np.isfinite(spread) and spread <= 0.10)
     flat30 = bool(np.isfinite(slope_30w) and abs(slope_30w) <= 0.03)
-    mas_converge_or_flat = converging or flat30 or stacked
+    mas_converge_or_flat = converging or flat30
 
     return {
         "sma50": s50,
@@ -742,14 +743,18 @@ def relative_strength(
     return out
 
 
-def breakout_volume_ratio(daily: pd.DataFrame, window: int = 10) -> float:
-    """Highest daily volume in the last `window` sessions / the 50-day average before them."""
-    if daily is None or len(daily) < RVOL_AVG_DAYS + window + 1:
+def breakout_volume_ratio(daily: pd.DataFrame, ceiling: float, after: pd.Timestamp) -> float:
+    """Volume of the breakout day (first close above the ceiling after `after`) / the 50 days before it."""
+    if daily is None or daily.empty:
         return float("nan")
-    base = float(daily["Volume"].iloc[-window - RVOL_AVG_DAYS : -window].mean())
+    above = np.flatnonzero((daily.index > after) & (daily["Close"].to_numpy() > ceiling))
+    if len(above) == 0 or above[0] < RVOL_AVG_DAYS:
+        return float("nan")
+    i = int(above[0])
+    base = float(daily["Volume"].iloc[i - RVOL_AVG_DAYS : i].mean())
     if base <= 0:
         return float("nan")
-    return float(daily["Volume"].iloc[-window:].max()) / base
+    return float(daily["Volume"].iloc[i]) / base
 
 
 def daily_rvol(daily: pd.DataFrame) -> float:
@@ -776,7 +781,6 @@ class Hit:
     touches: int
     first_touch: str
     bucket: str  # "near" | "breakout"
-    pullback_after_break: bool
     stage: int
     stage_name: str
     ma: dict
@@ -838,8 +842,6 @@ def score_hit(h: Hit) -> float:
             s += 10
         else:
             s += 4
-        if h.pullback_after_break:
-            s -= 3
 
     w = h.base_weeks
     if w >= 100:
@@ -936,13 +938,15 @@ def analyze_ticker(
 
     # Ceiling is defined on data excluding the most recent 1–2 weeks so a
     # fresh breakout does not raise the pivot.
-    split = max(1, min(BREAKOUT_LOOKBACK_WEEKS, len(weekly) - MIN_BASE_WEEKS))
-    prior = weekly.iloc[:-split]
-    recent_w = weekly.iloc[-split:]
+    # a base is at most MAX_BASE_WEEKS long, so older highs are not part of it
+    window = weekly.loc[weekly.index >= weekly.index[-1] - pd.Timedelta(weeks=MAX_BASE_WEEKS - 1)]
+    split = max(1, min(BREAKOUT_LOOKBACK_WEEKS, len(window) - MIN_BASE_WEEKS))
+    prior = window.iloc[:-split]
+    recent_w = window.iloc[-split:]
     found = find_ceiling(prior)
     if not found:
         # if no ceiling on prior alone, try the full window (no breakout case)
-        found = find_ceiling(weekly)
+        found = find_ceiling(window)
         if not found:
             return None
         recent_is_new = False
@@ -971,14 +975,10 @@ def analyze_ticker(
     # breakout vs near
     recent_close_max = float(recent_w["Close"].max()) if recent_is_new else close
     recent_broke = recent_is_new and recent_close_max > ceiling
-    last_close_above = close > ceiling
-    pullback = recent_broke and not last_close_above
 
     if recent_broke:
-        if pct > BREAKOUT_EXTEND_MAX and last_close_above:
-            return None
-        # if it broke out and then fell more than 10% below the pivot, it's a failure — skip
-        if close < ceiling * (1.0 - NEAR_PIVOT_PCT):
+        # fell back to or under the pivot: neither a fresh breakout nor "not broken out yet"
+        if close <= ceiling or pct > BREAKOUT_EXTEND_MAX:
             return None
         bucket = "breakout"
     else:
@@ -1014,7 +1014,7 @@ def analyze_ticker(
 
     bo_ratio = float("nan")
     if bucket == "breakout":
-        bo_ratio = breakout_volume_ratio(daily)
+        bo_ratio = breakout_volume_ratio(daily, ceiling, prior.index[-1])
 
     failed: list[str] = []
     if bucket == "near":
@@ -1036,8 +1036,6 @@ def analyze_ticker(
         notes.append("סיכון גבוה מדי")
     if low_liq:
         notes.append("נזילות נמוכה")
-    if pullback:
-        notes.append("פריצה ומשיכה חזרה")
     if cv.get("tight"):
         notes.append("כיווץ")
     if cv.get("dryup"):
@@ -1045,7 +1043,9 @@ def analyze_ticker(
     if rs.get("rs_improving"):
         notes.append("כוח יחסי משתפר")
 
-    stage_name = stage_label(ma["stage"], bucket == "breakout", bucket == "near")
+    # only a breakout on high volume is a true stage 2A
+    strong_breakout = bucket == "breakout" and bool(bo_ratio >= BREAKOUT_VOL_MIN)
+    stage_name = stage_label(ma["stage"], strong_breakout, bucket == "near")
 
     hit = Hit(
         ticker=ticker,
@@ -1060,7 +1060,6 @@ def analyze_ticker(
         touches=int(found["touches_distinct"]),
         first_touch=str(pd.Timestamp(first_touch).date()),
         bucket=bucket,
-        pullback_after_break=bool(pullback),
         stage=int(ma["stage"]),
         stage_name=stage_name,
         ma=ma,
@@ -1482,7 +1481,7 @@ def build_html(
         if hit.bucket == "breakout":
             bv = hit.breakout_vol_ratio
             bv_txt = f"x{bv:.1f}" if np.isfinite(bv) else "-"
-            bv_tag = "פריצה בנפח גבוה" if np.isfinite(bv) and bv >= 1.5 else "פריצה בנפח חלש, חשד לפריצת שווא"
+            bv_tag = "פריצה בנפח גבוה" if np.isfinite(bv) and bv >= BREAKOUT_VOL_MIN else "פריצה בנפח חלש, חשד לפריצת שווא"
             vol_row = f'נפח הפריצה ביחס לממוצע 50 יום {ltr(bv_txt)} · {bv_tag} · נפח ממוצע 50 יום {ltr(adv_txt)}'
         else:
             vol_row = f'נפח ממוצע 50 יום {ltr(adv_txt)}' + (' · סחירות נמוכה' if hit.low_liquidity else '')
@@ -1783,8 +1782,23 @@ def hit_to_row(hit: Hit, bucket: str) -> dict:
     }
 
 
-def hit_series(hit: Hit, weekly: pd.DataFrame) -> dict | None:
-    """Weekly series for the dashboard chart: close, SMA10w, SMA30w from 16 weeks before the first touch."""
+def fetch_names(tickers: list[str]) -> dict[str, str]:
+    """Company names for the dashboard. A name that cannot be fetched is left out, never guessed."""
+    names: dict[str, str] = {}
+    for tk in tickers:
+        try:
+            info = yf.Ticker(tk).get_info()
+            name = info.get("longName") or info.get("shortName")
+        except Exception as exc:
+            print(f"name lookup failed {tk}: {exc}", flush=True)
+            continue
+        if name:
+            names[tk] = str(name)
+    return names
+
+
+def hit_series(hit: Hit, weekly: pd.DataFrame, name: str | None = None) -> dict | None:
+    """Weekly candles, volume, SMA10w and SMA30w for the dashboard chart, from 16 weeks before the first touch."""
     start = pd.Timestamp(hit.first_touch) - pd.Timedelta(weeks=16)
     w = weekly.loc[weekly.index >= start]
     if len(w) < 12:
@@ -1795,6 +1809,11 @@ def hit_series(hit: Hit, weekly: pd.DataFrame) -> dict | None:
     ma10, ma30 = sma(close, 10).reindex(w.index), sma(close, 30).reindex(w.index)
     return {
         "d": [t.strftime("%Y-%m-%d") for t in w.index],
+        "o": [_num(v, 4) for v in w["Open"]],
+        "h": [_num(v, 4) for v in w["High"]],
+        "l": [_num(v, 4) for v in w["Low"]],
+        "v": [_num(v, 0) for v in w["Volume"]],
+        "name": name,
         "c": [_num(v, 4) for v in w["Close"]],
         "m10": [_num(v, 4) for v in ma10],
         "m30": [_num(v, 4) for v in ma30],
@@ -1806,9 +1825,15 @@ def hit_series(hit: Hit, weekly: pd.DataFrame) -> dict | None:
     }
 
 
+def missing_lines(coverage: dict) -> list[str]:
+    missing = coverage.get("missing_list") or []
+    return [f"חסרו נתונים ל-{len(missing)} סימולים: {', '.join(missing)}."] if missing else []
+
+
 def build_payload(
     near: list[Hit], partial: list[Hit], broke: list[Hit], asof: str, coverage: dict, market: list[dict],
     data: dict[str, pd.DataFrame] | None = None, asof_ts: pd.Timestamp | None = None,
+    names: dict[str, str] | None = None,
 ) -> dict:
     rows = (
         [hit_to_row(h, "near") for h in near]
@@ -1821,13 +1846,13 @@ def build_payload(
             df = data.get(h.ticker)
             if df is None:
                 continue
-            ser = hit_series(h, to_weekly(slice_asof(df, asof_ts)))
+            ser = hit_series(h, to_weekly(slice_asof(df, asof_ts)), (names or {}).get(h.ticker))
             if ser:
                 series[h.ticker] = ser
     return {
         "asof": asof,
         "series": series,
-        "summary": summary_lines(near, broke, market),
+        "summary": summary_lines(near, broke, market) + missing_lines(coverage),
         "coverage": {k: coverage[k] for k in ("scanned", "fetched", "missing", "base_near")},
         "rows": rows,
     }
@@ -1998,7 +2023,8 @@ def main() -> None:
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     json_path = Path(args.json_out) if args.json_out else OUT_DIR / f"base_scan_{asof_str.replace('-', '')}.json"
-    payload = build_payload(near, partial, broke, asof_str, coverage, market, data, asof)
+    names = fetch_names([h.ticker for h in [*near, *partial, *broke]])
+    payload = build_payload(near, partial, broke, asof_str, coverage, market, data, asof, names)
     json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"wrote {json_path} rows={len(payload['rows'])}", flush=True)
     out = Path(args.html) if args.html else OUT_DIR / f"base_scan_{asof_str.replace('-', '')}.html"
