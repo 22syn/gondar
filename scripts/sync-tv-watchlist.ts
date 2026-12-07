@@ -57,6 +57,7 @@ const REPO = 'KobiHaz/StockMarketBot';
 const TV_SELECTORS = {
     watchlistPanel: 'div[data-name="watchlists-dialog"], div.tv-screener-table',
     watchlistTitleButton: 'button[data-name="watchlists-button"]',
+    watchlistPanelToggle: 'button[data-name="base"][aria-label^="Watchlist"]',
     watchlistItem: (name: string) => `div[data-name="watchlists-menu"] >> text="${name}"`,
     addSymbolButton: 'button[data-name="add-symbol-button"]',
     symbolInput: 'input[data-name="symbol-search-input"]',
@@ -410,6 +411,18 @@ async function tryWithin<T>(timeout: number, op: () => Promise<T>): Promise<T | 
     }
 }
 
+// The title button exists only while the right-hand Watchlist panel is open.
+// TradingView remembers the last open panel per account, so one visit to Alerts
+// was enough to break every sync with a 15s selector timeout (2026-12-07).
+async function ensureWatchlistPanel(page: Page): Promise<void> {
+    if (await page.locator(TV_SELECTORS.watchlistTitleButton).isVisible()) return;
+    const toggle = page.locator(TV_SELECTORS.watchlistPanelToggle);
+    // Clicking an already-pressed toggle would close the panel.
+    if ((await toggle.getAttribute('aria-pressed')) === 'true') return;
+    log('  ↳ opening the Watchlist panel');
+    await toggle.click();
+}
+
 async function openWatchlist(
     page: Page,
     name: string,
@@ -417,6 +430,7 @@ async function openWatchlist(
 ): Promise<boolean> {
     log(`↳ Looking for watchlist "${name}"...`);
     await dismissPopups(page);
+    await ensureWatchlistPanel(page);
 
     const titleBtn = await page.waitForSelector(TV_SELECTORS.watchlistTitleButton, {
         timeout: 15000,
