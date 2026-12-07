@@ -838,6 +838,17 @@ def rs_flag_points(rs: dict) -> float:
     return RS_FLAG_POINTS if rs.get("rs_improving") else 0.0
 
 
+# points taken off a base that has not broken out yet, by length: (longer than N weeks, points)
+LONG_BASE_PENALTY = ((156, 24.0), (104, 16.0), (65, 8.0))
+
+
+def long_base_penalty(bucket: str, weeks: int) -> float:
+    """Pre-breakout lists only: in the backtest a penalty on breakouts made the ranking slightly worse."""
+    if bucket != "near":
+        return 0.0
+    return next((points for over, points in LONG_BASE_PENALTY if weeks > over), 0.0)
+
+
 def score_hit(h: Hit) -> float:
     s = 0.0
     dist = h.pct_from_pivot  # negative = below pivot
@@ -935,7 +946,8 @@ def score_hit(h: Hit) -> float:
         s -= 3
     if h.low_liquidity:
         s -= 6
-    return round(float(s * SCORE_REST_WEIGHT + rs_points(h.rs.get("rs_10w")) + rs_flag_points(h.rs)), 1)
+    total = s * SCORE_REST_WEIGHT + rs_points(h.rs.get("rs_10w")) + rs_flag_points(h.rs)
+    return round(float(total - long_base_penalty(h.bucket, h.base_weeks)), 1)
 
 
 def analyze_ticker(
