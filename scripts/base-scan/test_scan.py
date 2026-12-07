@@ -283,3 +283,12 @@ def test_prior_uptrend_is_tagged_and_converging_averages_no_longer_filter():
     finally:
         scan.ma_state = real
     assert again.filters_failed == hit.filters_failed
+
+
+def test_long_base_penalty_is_graded_and_skips_breakouts():
+    got = [scan.long_base_penalty("near", w) for w in (65, 66, 104, 105, 156, 157)]
+    assert got == [0, 8, 8, 16, 16, 24]
+    assert scan.long_base_penalty("breakout", 250) == 0
+    assert round(_score(base_weeks=100) - _score(base_weeks=200), 1) == 16.0
+    assert _score(bucket="breakout", pct_from_pivot=0.02, base_weeks=100) == \
+        _score(bucket="breakout", pct_from_pivot=0.02, base_weeks=200)
