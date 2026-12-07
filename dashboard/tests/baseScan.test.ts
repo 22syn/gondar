@@ -1,7 +1,7 @@
 // dashboard/tests/baseScan.test.ts
 import {
   buildBaseScanDatesQuery, buildBaseScanRowsQuery, buildBaseScanMetaQuery,
-  pickDate, isValidDate, shapePayload, buildBaseScanSeriesQuery, parseSeries, MAX_SCAN_DATES, type BaseScanRow,
+  pickDate, isValidDate, shapePayload, buildBaseScanSeriesQuery, parseSeries, parseAllSeries, MAX_SCAN_DATES, type BaseScanRow,
 } from '../src/baseScan.js';
 
 describe('base-scan queries', () => {
@@ -67,5 +67,19 @@ describe('base-scan series', () => {
     expect(parseSeries(JSON.stringify({ d: ['a', 'b'], c: [1], m10: [], m30: [] }))).toBeNull();
     expect(parseSeries('not json')).toBeNull();
     expect(parseSeries(null)).toBeNull();
+  });
+});
+
+describe('base-scan candles', () => {
+  const base = { d: ['a', 'b'], c: [1, 2], m10: [1, 2], m30: [1, 2] };
+  it('keeps candles only when all four arrays match the dates', () => {
+    const full = { ...base, o: [1, 2], h: [1, 2], l: [1, 2], v: [1, 2] };
+    expect(parseSeries(JSON.stringify(full))?.h).toEqual([1, 2]);
+    expect(parseSeries(JSON.stringify({ ...full, v: [1] }))?.h).toBeUndefined();
+    expect(parseSeries(JSON.stringify(base))?.c).toEqual([1, 2]);
+  });
+  it('maps rows by ticker and drops the unusable ones', () => {
+    const got = parseAllSeries([{ ticker: 'A', series: JSON.stringify(base) }, { ticker: 'B', series: 'junk' }]);
+    expect(Object.keys(got)).toEqual(['A']);
   });
 });
