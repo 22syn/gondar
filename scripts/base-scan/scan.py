@@ -54,6 +54,8 @@ CACHE_DIR = HERE / "cache"
 CHART_DIR = HERE / "charts"
 OUT_DIR = HERE / "out"
 SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/{id}/export?format=csv"
+DRIVE_CSV_EXPORT_URL = "https://www.googleapis.com/drive/v3/files/{id}/export?mimeType=text/csv"
+DRIVE_READ_SCOPE = "https://www.googleapis.com/auth/drive.readonly"
 CHROME_CANDIDATES = (
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "google-chrome",
@@ -223,6 +225,31 @@ def _universe_from_rows(rows: list[tuple[str, str, str]], source: str) -> list[d
     return ordered
 
 
+def fetch_sheet_csv(sheet_id: str) -> str:
+    """CSV of the sheet's first tab; private via a service account when credentials are set."""
+    quoted = urllib.parse.quote(sheet_id, safe="")
+    raw = os.environ.get("GOOGLE_SHEETS_CREDENTIALS_JSON", "").strip()
+    path = os.environ.get("GOOGLE_SHEETS_CREDENTIALS", "").strip()
+    if not raw and path:
+        raw = Path(path).read_text(encoding="utf-8")
+    if not raw:
+        with urllib.request.urlopen(SHEET_CSV_URL.format(id=quoted), timeout=60) as resp:
+            return resp.read().decode("utf-8")
+
+    from google.auth.transport.requests import AuthorizedSession
+    from google.oauth2 import service_account
+
+    try:
+        info = json.loads(raw)
+    except ValueError:
+        # The parser's own message can quote the input, which is a private key.
+        raise SystemExit("Google service-account credentials could not be parsed") from None
+    credentials = service_account.Credentials.from_service_account_info(info, scopes=[DRIVE_READ_SCOPE])
+    resp = AuthorizedSession(credentials).get(DRIVE_CSV_EXPORT_URL.format(id=quoted), timeout=60)
+    resp.raise_for_status()
+    return resp.content.decode("utf-8")
+
+
 def load_universe(universe_file: str | None) -> list[dict]:
     """Universe from a local file (one symbol per line/comma) or the radar Google Sheet."""
     if universe_file:
@@ -232,9 +259,7 @@ def load_universe(universe_file: str | None) -> list[dict]:
     sheet_id = os.environ.get("GOOGLE_SHEET_ID", "").strip()
     if not sheet_id:
         raise SystemExit("GOOGLE_SHEET_ID is not set and no --universe file was given")
-    url = SHEET_CSV_URL.format(id=urllib.parse.quote(sheet_id, safe=""))
-    with urllib.request.urlopen(url, timeout=60) as resp:
-        text = resp.read().decode("utf-8")
+    text = fetch_sheet_csv(sheet_id)
     reader = list(csv.reader(io.StringIO(text)))
     if reader and "symbol" in (reader[0][0] if reader[0] else "").lower():
         reader = reader[1:]

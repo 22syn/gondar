@@ -64,6 +64,7 @@ jobs:
           # still computes, so the omission is quiet rather than fatal. That is
           # precisely what happened on run 32703929257.
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SHEETS_CREDENTIALS_JSON: ${{ secrets.GOOGLE_SHEETS_CREDENTIALS_JSON }}
         run: |
           npx tsx scripts/backfill-market-context.ts \
             --days "${{ inputs.days }}" \

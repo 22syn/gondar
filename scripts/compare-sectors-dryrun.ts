@@ -9,11 +9,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchSharedWatchlistDetailed } from '../src/services/sharedWatchlist.js';
 import { tvToYahoo } from '../src/services/symbolMap.js';
-import { isIndex } from '../src/config/index.js';
+import { fetchWatchlistCsv, isIndex } from '../src/config/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '..');
-const SHEET_ID = process.env.GOOGLE_SHEET_ID?.trim();
+const SHEET_ID = process.env.GOOGLE_SHEET_ID?.trim() ?? '';
 if (!SHEET_ID) throw new Error('GOOGLE_SHEET_ID is required. Run with: infisical run -- npx tsx scripts/compare-sectors-dryrun.ts');
 
 interface Source { sector?: string; shareUrl: string; universeOnly?: boolean }
@@ -38,8 +38,7 @@ async function main(): Promise<void> {
     }
 
     // Sheet state via public CSV export (read-only, same path the radar uses)
-    const csvUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv`;
-    const csv = await (await fetch(csvUrl)).text();
+    const csv = await fetchWatchlistCsv(SHEET_ID);
     const lines = csv.split('\n').slice(1); // skip header
     const sheet = new Map<string, string[]>(); // symbol -> sectors (dups possible)
     for (const line of lines) {

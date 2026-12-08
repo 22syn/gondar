@@ -54,6 +54,7 @@ jobs:
       - name: Run scan, render PDF
         env:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SHEETS_CREDENTIALS_JSON: ${{ secrets.GOOGLE_SHEETS_CREDENTIALS_JSON }}
           SCAN_DATE: ${{ inputs.date }}
         run: python scripts/base-scan/scan.py ${SCAN_DATE:+--date "$SCAN_DATE"}
 
