@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-08",
   "watchlists": {
     "Lean Radar - Breakouts": [],
     "Lean Radar - Near": [
@@ -14,6 +14,11 @@
       {
         "ticker": "PERI",
         "signalDate": "2026-12-07"
+      },
+      {
+        "ticker": "GIVN",
+        "signalDate": "2026-12-08",
+        "exchange": "SIX"
       }
     ],
     "Lean Radar - Creep": [
@@ -21,6 +26,11 @@
         "ticker": "GIVN",
         "signalDate": "2026-12-07",
         "exchange": "SIX"
+      },
+      {
+        "ticker": "AVIO",
+        "signalDate": "2026-12-08",
+        "exchange": "MIL"
       }
     ]
   }
