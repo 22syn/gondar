@@ -5,7 +5,7 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-SHEET_ID="${GOOGLE_SHEET_ID:-1MstPA9TNElVDTq3UhztkL7BwUGHlktOBDC8HfG478vo}"
+SHEET_ID="${GOOGLE_SHEET_ID:?GOOGLE_SHEET_ID is required}"
 CREDS="${GOOGLE_SHEETS_CREDENTIALS:-$HOME/.config/google-sheets-mcp/service-account.json}"
 
 [ -f "$CREDS" ] || { echo "Service-account key not found at: $CREDS" >&2; exit 1; }
