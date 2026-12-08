@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto';
 /**
  * Watchlist (Google Sheets CSV) tests
  * Tests parseWatchlistCsv and fetchAndCacheWatchlist with mocked fetch
@@ -136,6 +137,40 @@ describe('isIndex', () => {
 const VALID_SHEET_ID = '1A2B3c4D5e6F7g8H9i0J1k2L3m4N5o6P7q8R9s0T';
 
 describe('fetchWatchlistCsv', () => {
+    beforeEach(() => {
+        delete process.env.GOOGLE_SHEETS_CREDENTIALS_JSON;
+        delete process.env.GOOGLE_SHEETS_CREDENTIALS;
+    });
+    afterEach(() => {
+        delete process.env.GOOGLE_SHEETS_CREDENTIALS_JSON;
+    });
+
+    it('reads through the Drive API with a bearer token when credentials are set', async () => {
+        const { privateKey } = generateKeyPairSync('rsa', {
+            modulusLength: 2048,
+            privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+            publicKeyEncoding: { type: 'spki', format: 'pem' },
+        });
+        process.env.GOOGLE_SHEETS_CREDENTIALS_JSON = JSON.stringify({
+            client_email: 'bot@example.test',
+            private_key: privateKey,
+        });
+        mockFetch
+            .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ access_token: 'test-token' }) })
+            .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve('Symbol,Sector\nAAPL,Tech') });
+
+        await expect(fetchWatchlistCsv(VALID_SHEET_ID)).resolves.toBe('Symbol,Sector\nAAPL,Tech');
+        expect(mockFetch).toHaveBeenLastCalledWith(
+            `https://www.googleapis.com/drive/v3/files/${VALID_SHEET_ID}/export?mimeType=text/csv`,
+            { headers: { Authorization: 'Bearer test-token' } }
+        );
+    });
+
+    it('does not echo unparsable credentials in the error', async () => {
+        process.env.GOOGLE_SHEETS_CREDENTIALS_JSON = 'secret-looking-text';
+        await expect(fetchWatchlistCsv(VALID_SHEET_ID)).rejects.toThrow(/could not be read or parsed/);
+    });
+
     it('returns response text on 200', async () => {
         mockFetch.mockResolvedValueOnce({ ok: true, text: () => Promise.resolve('Symbol,Sector\nAAPL,Tech') });
         const out = await fetchWatchlistCsv(VALID_SHEET_ID);
