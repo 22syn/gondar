@@ -2,3 +2,5 @@ pandas
 numpy
 matplotlib
 yfinance
+google-auth
+requests

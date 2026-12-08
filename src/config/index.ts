@@ -5,6 +5,7 @@
 
 import * as dotenv from 'dotenv';
 import logger from '../utils/logger.js';
+import { fetchDriveReadToken, loadServiceAccount } from '../services/googleServiceAccount.js';
 
 // Load environment variables
 dotenv.config();
@@ -120,9 +121,12 @@ function buildSectorMap(tickers: TickerConfig[]): Map<string, string> {
 }
 
 const GOOGLE_SHEETS_CSV_URL = 'https://docs.google.com/spreadsheets/d/{id}/export?format=csv';
+const DRIVE_CSV_EXPORT_URL = 'https://www.googleapis.com/drive/v3/files/{id}/export?mimeType=text/csv';
 
 /**
- * Fetch CSV content from a public Google Sheet
+ * Fetch CSV content of the first tab of the watchlist Google Sheet.
+ * With service-account credentials the sheet can stay private; without them
+ * it must be shared "Anyone with the link can view".
  * @param sheetId - ID from sheet URL (between /d/ and /edit)
  * @throws Error if request fails or non-2xx response
  */
@@ -130,11 +134,16 @@ export async function fetchWatchlistCsv(sheetId: string): Promise<string> {
     if (!validateGoogleSheetId(sheetId)) {
         throw new Error('Invalid GOOGLE_SHEET_ID format. Expected alphanumeric ID from sheet URL.');
     }
-    const url = GOOGLE_SHEETS_CSV_URL.replace('{id}', encodeURIComponent(sheetId.trim()));
-    const res = await fetch(url, { redirect: 'follow' });
+    const id = encodeURIComponent(sheetId.trim());
+    const account = loadServiceAccount();
+    const res = account
+        ? await fetch(DRIVE_CSV_EXPORT_URL.replace('{id}', id), {
+              headers: { Authorization: `Bearer ${await fetchDriveReadToken(account)}` },
+          })
+        : await fetch(GOOGLE_SHEETS_CSV_URL.replace('{id}', id), { redirect: 'follow' });
     if (!res.ok) {
         throw new Error(
-            `Failed to fetch watchlist: ${res.status} ${res.statusText}. Check GOOGLE_SHEET_ID and that the sheet is shared "Anyone with the link can view".`
+            `Failed to fetch watchlist: ${res.status} ${res.statusText}. Check GOOGLE_SHEET_ID and that the sheet is shared with the service account (GOOGLE_SHEETS_CREDENTIALS_JSON).`
         );
     }
     return res.text();
