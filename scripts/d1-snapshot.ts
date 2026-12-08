@@ -22,8 +22,13 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** Tables the dashboard reads. All five are keyed by scan_date. */
-const TABLES = ['fragility_daily', 'setup_signals', 'rs_daily', 'lean_signals', 'market_context'] as const;
+/** Tables the dashboard reads. All are keyed by scan_date. The base_scan* three
+ *  feed the weekly "bases" tab; without them alpha-engine's vendored copy shows
+ *  that tab empty. */
+const TABLES = [
+    'fragility_daily', 'setup_signals', 'rs_daily', 'lean_signals', 'market_context',
+    'base_scan', 'base_scan_meta', 'base_scan_series',
+] as const;
 
 /** Columns excluded from the content hash — they change without meaning. */
 const HASH_EXCLUDED = new Set(['ingested_at']);
@@ -64,6 +69,10 @@ const OUT_PATH = arg('out', 'results/d1-snapshot.json');
 const DATE_LIMIT_BY_TABLE: Record<string, number> = {
     fragility_daily: Math.max(DATE_LIMIT, 250),
     market_context: Math.max(DATE_LIMIT, 756),
+    // Weekly scans, and the chart series are heavy: eight weeks is enough.
+    base_scan: 8,
+    base_scan_meta: 8,
+    base_scan_series: 8,
 };
 const dateLimitFor = (table: string): number => DATE_LIMIT_BY_TABLE[table] ?? DATE_LIMIT;
 
@@ -201,6 +210,20 @@ async function snapshotTable(table: string, cfg: D1Config): Promise<TableSnapsho
     };
 }
 
+/**
+ * tv_state is a single row (id = 1) with no scan_date, so it is read apart from
+ * TABLES. A missing table or row is null, not a failure.
+ */
+async function snapshotTvState(cfg: D1Config): Promise<string | null> {
+    try {
+        const [row] = await query('SELECT payload FROM tv_state WHERE id = 1', cfg);
+        return typeof row?.payload === 'string' ? row.payload : null;
+    } catch (err) {
+        console.error(`  tv_state unavailable: ${err instanceof Error ? err.message : String(err)}`);
+        return null;
+    }
+}
+
 async function main(): Promise<void> {
     const cfg: D1Config = {
         accountId: process.env.CF_ACCOUNT_ID ?? '',
@@ -218,6 +241,9 @@ async function main(): Promise<void> {
         tables[table] = await snapshotTable(table, cfg);
     }
 
+    process.stderr.write('  reading tv_state...\n');
+    const tvState = await snapshotTvState(cfg);
+
     const snapshot = {
         capturedAt: new Date().toISOString(),
         // Last 4 chars only — enough to confirm the "after" run hit the same
@@ -232,6 +258,7 @@ async function main(): Promise<void> {
         // backup from a hash-only fingerprint without inspecting every entry.
         restorable: WITH_ROWS,
         tables,
+        tvState,
     };
 
     fs.mkdirSync(path.dirname(OUT_PATH), { recursive: true });
