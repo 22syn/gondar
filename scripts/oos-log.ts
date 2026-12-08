@@ -31,7 +31,7 @@ async function main(): Promise<void> {
         logger.error('OOS log append failed or skipped');
         process.exit(1);
     }
-    logger.info(`✅ OOS row appended for ${scanDate}`);
+    logger.info(`✅ OOS row appended for ${result.latest.date}`);
 }
 
 main().catch((err) => {

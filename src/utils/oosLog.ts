@@ -10,8 +10,12 @@
  * and ignored by the scorecard's headline metrics.
  *
  * Contract, mirroring fragilityD1Ingest:
- *  - Append-only + idempotent by date: re-running the same scan_date replaces
+ *  - Rows are dated by the newest bar the reading was computed from, which is
+ *    older than the scan date on holidays and when Yahoo lags (until 2026-12-08
+ *    rows carried the scan date — see results/oos_log.notes.md).
+ *  - Append-only + idempotent by date: re-running a current scan_date replaces
  *    that one row in place (a re-run is still "as of today"), never duplicates.
+ *    A lagging run never overwrites a row that already exists.
  *  - Fail-open: any IO/parse problem is logged and swallowed — logging the OOS
  *    row must never fail the scan (Telegram already went out).
  *  - No lookahead, no backfill from recompute: only the live daily append is a
@@ -154,10 +158,15 @@ export function appendOosLogRow(
         if (fs.existsSync(file)) {
             existing = parseOosCsv(fs.readFileSync(file, 'utf-8'));
         }
-        const row = buildOosRow(result, scanDate, stamp);
+        const dataDate = result.latest.date;
+        if (dataDate < scanDate && existing.some((r) => r.scan_date === dataDate)) {
+            logger.warn(`🟣 OOS log: data for ${scanDate} ends ${dataDate}, already logged — no row written`);
+            return false;
+        }
+        const row = buildOosRow(result, dataDate, stamp);
         const merged = upsertOosRow(existing, row);
         fs.writeFileSync(file, oosRowsToCsv(merged));
-        logger.info(`🟣 OOS log: row for ${scanDate} written (${merged.length} rows, OOS since ${OOS_START})`);
+        logger.info(`🟣 OOS log: row for ${dataDate} written (${merged.length} rows, OOS since ${OOS_START})`);
         return true;
     } catch (err) {
         logger.warn(`🟣 OOS log append failed (non-fatal): ${(err as Error).message}`);
