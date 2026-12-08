@@ -1,4 +1,4 @@
-import { mergeSetupRows, mergeSummary, type SetupRowD1, type RsDailyRow } from '../src/mergeSetup.js';
+import { mergeSetupRows, mergeSummary, withMergedScores, type LeanRowLike, type SetupRowD1, type RsDailyRow } from '../src/mergeSetup.js';
 
 const lean = (over: Record<string, unknown> = {}) => ({
   scan_date: '2026-07-10',
@@ -35,9 +35,16 @@ describe('mergeSetupRows', () => {
     const [r] = mergeSetupRows([lean()], [setup()], []);
     expect(r!.signals).toBe('pullback,setupClose');
     expect(r!.signal_count).toBe(2);
-    expect(r!.score).toBe(92); // 80 + 12
+    expect(r!.score).toBe(102); // higher of lean 80 / setup 90, + 12
+    expect((r as LeanRowLike).setup_score).toBe(90); // the breakdown needs to know which won
     expect(r!.rs).toBe(92);
     expect(r!.signal).toBe('pullback'); // setupClose does NOT take primary
+  });
+
+  it('keeps the lean score when it is the higher one', () => {
+    const [r] = mergeSetupRows([lean()], [setup({ score: 40 })], []);
+    expect(r!.score).toBe(92); // 80 + 12
+    expect((r as LeanRowLike).setup_score).toBeUndefined();
   });
 
   it('setupFull / setupRecovery take the primary badge', () => {
@@ -146,5 +153,17 @@ describe('mergeSummary', () => {
       [{ scan_date: '2026-07-31', rs80: 16, rs90: 11 }],
     );
     expect(merged[0]).toMatchObject({ rs80: 30, rs90: 40 });
+  });
+});
+
+describe('withMergedScores', () => {
+  it('rescores history like the day rows, without touching its signals', () => {
+    const history = [{ scan_date: '2026-07-10', ticker: 'NVDA', signal: 'nearPullback', signals: 'nearPullback', score: 40 }];
+    const out = withMergedScores(history, [setup()]);
+    expect(out).toEqual([{ ...history[0], score: 102 }]);
+  });
+
+  it('adds no rows for setup-only tickers', () => {
+    expect(withMergedScores([], [setup()])).toEqual([]);
   });
 });

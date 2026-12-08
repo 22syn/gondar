@@ -1251,7 +1251,11 @@ function scoreBreakdown(r) {
   const items = [];
   const rvolTerm = Math.min(r.rvol || 0, 6) * 5;
 
-  if (isSetupOnly) {
+  if (r.setup_score != null) {
+    // Both engines hit and the setup score was higher (see mergeSetup.ts).
+    items.push(['ציון מנוע Setup (הגבוה מהשניים)', r.setup_score]);
+    items.push(['קונפלואנס — שני המנועים', 12]);
+  } else if (isSetupOnly) {
     // Setup-backfill rows: BASE + min(RVOL,6)*5 + Stage2 + RS>=90 bonus.
     const base = Math.max(...sigs.map((s) => SCORE_BASE[s] ?? 0));
     items.push([`בסיס ${readableSignal(sigs[0])}`, base]);

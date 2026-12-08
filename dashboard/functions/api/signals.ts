@@ -8,7 +8,7 @@ import {
 } from '../../src/query.js';
 import { withColumnFallback } from '../../src/columnFallback.js';
 import { enrichRows, type HistoryRow } from '../../src/enrich.js';
-import { mergeSetupRows, type SetupRowD1, type RsDailyRow } from '../../src/mergeSetup.js';
+import { mergeSetupRows, withMergedScores, type SetupRowD1, type RsDailyRow } from '../../src/mergeSetup.js';
 
 interface Env { DB: D1Database; }
 
@@ -66,7 +66,15 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
 
     const hq = buildHistoryRowsQuery(dateSeq);
     const hist = await env.DB.prepare(hq.sql).bind(...hq.params).all<HistoryRow>();
-    const historyRows = (hist.results ?? []) as HistoryRow[];
+    let historyRows = (hist.results ?? []) as HistoryRow[];
+    try {
+      const oldest = dateSeq[dateSeq.length - 1] ?? targetDate;
+      const hsq = buildSetupRowsQuery({ from: oldest, to: targetDate });
+      const setupHist = await env.DB.prepare(hsq.sql).bind(...hsq.params).all<SetupRowD1>();
+      historyRows = withMergedScores(historyRows, (setupHist.results ?? []) as SetupRowD1[]);
+    } catch {
+      // setup table absent — lean history scores are still correct.
+    }
 
     return Response.json(enrichRows(dayRows, historyRows, dateSeq));
   } catch {
