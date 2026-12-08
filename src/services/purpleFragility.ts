@@ -665,13 +665,44 @@ export function computeFragilityFromSeries(
  * IO entry point for the daily scan. Fail-open: null on any failure — the
  * report omits the fragility line and D1 keeps yesterday's history.
  */
+const REFETCH_ATTEMPTS = 2;
+const REFETCH_DELAY_MS = 15_000;
+
+/**
+ * Yahoo sometimes serves one member without its newest bar(s). Because the
+ * alignment is an intersection, that one series silently ages the whole basket,
+ * so refetch the laggards and name any that stay behind. Exported for tests.
+ */
+export async function refetchLagging(
+    members: Array<OhlcvSeries | null>,
+    refetch: (index: number) => Promise<OhlcvSeries | null>,
+    delayMs = REFETCH_DELAY_MS
+): Promise<Array<OhlcvSeries | null>> {
+    const out = [...members];
+    const lastDate = (s: OhlcvSeries | null): string => s?.dates[s.dates.length - 1] ?? '';
+    const newest = out.map(lastDate).sort().pop() ?? '';
+    const lagging = (): number[] => out.flatMap((s, i) => (s && lastDate(s) < newest ? [i] : []));
+    for (let attempt = 0; attempt < REFETCH_ATTEMPTS && lagging().length > 0; attempt++) {
+        await new Promise((r) => setTimeout(r, delayMs));
+        for (const i of lagging()) {
+            const again = await refetch(i);
+            if (again && lastDate(again) > lastDate(out[i]!)) out[i] = again;
+        }
+    }
+    for (const i of lagging()) {
+        logger.warn(`🟣 Fragility: ${out[i]!.ticker} ends ${lastDate(out[i]!)}, others reach ${newest}`);
+    }
+    return out;
+}
+
 export async function computePurpleFragility(asOfDate: string): Promise<FragilityResult | null> {
     const list = loadPurpleList();
     if (list.length === 0) return null;
     const limit = pLimit(3);
-    const fetched = await Promise.all(
+    const firstPass = await Promise.all(
         list.map((entry) => limit(() => fetchMemberOhlcv(entry, asOfDate)))
     );
+    const fetched = await refetchLagging(firstPass, (i) => fetchMemberOhlcv(list[i]!, asOfDate));
     const survivors = fetched.filter((s): s is OhlcvSeries => s != null);
     const failed = list
         .filter((_, i) => fetched[i] == null)

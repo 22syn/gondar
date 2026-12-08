@@ -5,6 +5,7 @@ import {
     buildFragilityDays,
     computeFragilityFromSeries,
     splicePredecessor,
+    refetchLagging,
     FRAGILITY_THRESHOLD,
     CORE3_THRESHOLD,
     CLIMAX_THRESHOLD,
@@ -541,5 +542,31 @@ describe('capitulation score (מד המיצוי) — display-only, no threshold/
         const d = buildFragilityDays([mk('A', 0), mk('B', 1), mk('C', 2)])!.days.at(-1)!;
         expect(d.capitulationZ.depth).not.toBeNull();
         expect(d.capitulationZ.depth!).toBeGreaterThan(0);
+    });
+});
+
+describe('refetchLagging', () => {
+    const upTo = (ticker: string, last: number): OhlcvSeries =>
+        makeSeries(ticker, last + 1, () => ({ o: 1, h: 1, l: 1, c: 1, v: 1 }));
+
+    it('refetches only the member that ends earlier than the rest', async () => {
+        const asked: string[] = [];
+        const out = await refetchLagging([upTo('A', 5), upTo('B', 3), null], async (i) => {
+            asked.push(`${i}`);
+            return upTo('B', 5);
+        }, 0);
+        expect(asked).toEqual(['1']);
+        expect(out[1]!.dates.at(-1)).toBe(dateAt(5));
+        expect(out[2]).toBeNull();
+    });
+
+    it('gives up after two tries and keeps the longest series seen', async () => {
+        let calls = 0;
+        const out = await refetchLagging([upTo('A', 5), upTo('B', 3)], async () => {
+            calls++;
+            return null;
+        }, 0);
+        expect(calls).toBe(2);
+        expect(out[1]!.dates.at(-1)).toBe(dateAt(3));
     });
 });
