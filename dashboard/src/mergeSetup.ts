@@ -19,6 +19,8 @@ export interface LeanRowLike {
   signal_count: number;
   score: number;
   rs?: number | null;
+  /** Set only when the setup engine's score beat the lean one in a merged row. */
+  setup_score?: number;
   [k: string]: unknown;
 }
 
@@ -75,7 +77,10 @@ export function mergeSetupRows<T extends LeanRowLike>(
       sigs.push(s.sig);
       existing.signals = sigs.join(',');
       existing.signal_count = sigs.length;
-      existing.score = (existing.score ?? 0) + CONFLUENCE_BONUS;
+      // Both engines scored this ticker: keep the stronger reading.
+      const leanScore = existing.score ?? 0;
+      if ((s.score ?? 0) > leanScore) existing.setup_score = s.score as number;
+      existing.score = Math.max(leanScore, s.score ?? 0) + CONFLUENCE_BONUS;
       if (existing.rs == null && s.rs != null) existing.rs = s.rs;
       if (PRIMARY_SETUP.has(s.sig) && existing.signal !== 'setupFull') {
         existing.signal = s.sig;
@@ -115,6 +120,17 @@ export function mergeSetupRows<T extends LeanRowLike>(
   }
 
   return out;
+}
+
+/**
+ * Apply the merged score to history rows, so day-over-day deltas compare like
+ * with like. Signals stay untouched: streak and graduation are lean-only.
+ */
+export function withMergedScores<
+  T extends { scan_date: string; ticker: string; signal: string; signals: string; score: number },
+>(historyRows: T[], setupRows: SetupRowD1[]): T[] {
+  const merged = mergeSetupRows(historyRows as unknown as LeanRowLike[], setupRows, []);
+  return historyRows.map((h, i) => ({ ...h, score: merged[i]!.score }));
 }
 
 export interface SetupSummaryRow {
