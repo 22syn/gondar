@@ -130,8 +130,9 @@ export async function ingestFragilityToD1(
         for (const batch of batches) {
             await runBatch(batch, config);
         }
-        const rowCount = result.series.filter((d) => d.score != null).slice(-BACKFILL_DAYS).length;
-        logger.info(`🟣 D1 fragility ingest: ${rowCount} rows through ${scanDate}`);
+        const rows = result.series.filter((d) => d.score != null).slice(-BACKFILL_DAYS);
+        const through = rows[rows.length - 1]?.date ?? 'none';
+        logger.info(`🟣 D1 fragility ingest: ${rows.length} rows through ${through} (scan date ${scanDate})`);
         return true;
     } catch (err) {
         logger.warn(`D1 fragility ingest failed (non-fatal): ${(err as Error).message}`);

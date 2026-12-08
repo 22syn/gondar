@@ -21,13 +21,14 @@ import type { FragilityResult, FragilityDay } from '../src/services/purpleFragil
 
 /** Minimal FragilityResult good enough for buildOosRow/appendOosLogRow. */
 function makeResult(overrides: {
+    date?: string;
     score?: number | null; core3?: number | null; climax?: number | null;
     capitulation?: number | null; indexValue?: number; drawdownPct?: number;
     indexNearHigh?: boolean; crossedUp?: boolean; core3CrossedUp?: boolean;
     watchTrigger?: 'core3' | 'climax' | 'both' | null;
 }): FragilityResult {
     const latest = {
-        date: '2026-07-24',
+        date: overrides.date ?? '2026-07-24',
         score: overrides.score ?? 1.2,
         core3: overrides.core3 ?? 0.5,
         climax: overrides.climax ?? 0.1,
@@ -118,10 +119,24 @@ describe('appendOosLogRow (IO)', () => {
     it('creates the file and is idempotent by date (re-run replaces, never dupes)', () => {
         appendOosLogRow(makeResult({ score: 1.0 }), '2026-07-24', dir);
         appendOosLogRow(makeResult({ score: 0.7 }), '2026-07-24', dir); // same date, re-run
-        appendOosLogRow(makeResult({ score: 0.2, indexNearHigh: false }), '2026-07-27', dir);
+        appendOosLogRow(makeResult({ date: '2026-07-27', score: 0.2, indexNearHigh: false }), '2026-07-27', dir);
         const rows = parseOosCsv(fs.readFileSync(path.join(dir, 'oos_log.csv'), 'utf-8'));
         expect(rows).toHaveLength(2);
         expect(rows.find((r) => r.scan_date === '2026-07-24')!.score).toBeCloseTo(0.7, 4);
+    });
+
+    const readRows = () => parseOosCsv(fs.readFileSync(path.join(dir, 'oos_log.csv'), 'utf-8'));
+
+    it('dates the row by the data, not the scan date, when the data lags', () => {
+        appendOosLogRow(makeResult({ date: '2026-07-24' }), '2026-07-27', dir);
+        expect(readRows().map((r) => r.scan_date)).toEqual(['2026-07-24']);
+    });
+
+    it('keeps the frozen row when a later stale run reaches the same data date', () => {
+        appendOosLogRow(makeResult({ score: 1.1 }), '2026-07-24', dir);
+        expect(appendOosLogRow(makeResult({ score: 0.2 }), '2026-07-27', dir)).toBe(false);
+        expect(readRows()).toHaveLength(1);
+        expect(readRows()[0]!.score).toBeCloseTo(1.1, 4);
     });
 
     it('fails open: null result writes nothing and returns false', () => {
