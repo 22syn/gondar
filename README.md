@@ -1,157 +1,107 @@
 # Smart Volume Radar
 
-🚀 **Automated stock volume monitoring system** that identifies unusual trading activity and delivers daily intelligence reports via Telegram.
+Automated stock volume monitoring. Finds unusual trading activity (RVOL), scores setups, and publishes everything to a **dashboard**. Telegram is used for **failure alerts only** (since 2026-12-04).
 
-## Features
+## What runs
 
-- 📊 **RVOL Analysis**: Calculates Relative Volume (today's volume / 63-day average)
-- 🎯 **Signal Detection**: Identifies stocks with RVOL ≥ 2.0 (configurable)
-- 🔕 **Silent Accumulation**: Flags high-volume stocks with minimal price movement
-- 📈 **Technical Context**: RSI, trend vs SMA50, and pre-breakout setup (SMA21, distance from high, base length)
-- 📰 **News Enrichment**: Attaches recent headlines from Finnhub
-- 📱 **Telegram Delivery**: Formatted reports with TradingView/Yahoo/BIZ links
-- ⏰ **Automated Scheduling**: Runs daily via GitHub Actions
-- 📋 **Google Sheet Watchlist**: Manage symbols and sectors in a sheet; no code changes needed
+| Part | Where | When | Output |
+|------|-------|------|--------|
+| **Lean Radar** (daily scan) | `stable` branch: `src/lean.ts`, `src/lean/format.ts` | Mon–Fri 20:15 UTC, plus a 23:45 UTC settled-close refresh | Rows to the dashboard (D1). No Telegram report |
+| **Weekly Base Scan** | `main`: `scripts/base-scan/` | Saturday 17:00 UTC (19:00 Israel in winter, 20:00 in summer) | Hebrew PDF (workflow artifact, 30 days) + rows to the dashboard "בסיסים" tab |
+| **TV Sync** | `scripts/sync-tv-watchlist.ts` | Tue–Sat 00:35 UTC, plus after the Lean run | TradingView watchlist sync; watchlist health report only when a stock is flagged |
+| **Weekly stats refresh** | `scripts/refresh-stats.ts` | Saturday 10:00 UTC | `results/ticker-outcomes.json`, `results/sector-outcomes.json` (committed) |
+| **Criteria analysis** | `scripts/analyze-criteria-importance.ts` | Sunday 09:00 UTC | CSV committed, no message |
+| **Schedule watchdog** | `schedule-watchdog.yml` | Daily 07:00 UTC | Alert (separate chat) if a schedule stopped |
 
-## Quick Start
+Scheduled GitHub workflows always run from `main`. The Lean workflow checks out `stable` to get its code.
 
-### 1. Clone and Install
+## Telegram
+
+Sent today:
+- Failure alerts: Lean, TV Sync, weekly stats refresh, criteria analysis, weekly base scan.
+- Watchlist health report, only when something is flagged.
+- Watchdog alerts, to a separate chat.
+
+Off by default (set to `1` on the `stable` Lean run to turn back on):
+- `LEAN_TELEGRAM_REPORT`: the daily Lean report.
+- `LEAN_TELEGRAM_FRAGILITY`: Purple Fragility crossing alerts.
+
+`python scripts/base-scan/scan.py --send` still sends the base-scan summary and PDF when run by hand.
+
+## Quick start
 
 ```bash
-cd smart-volume-radar
 npm install
+cp .env.example .env     # fill in the values below
+npm run start            # classic daily scan
+npm run test             # Jest
 ```
 
-### 2. Configure Environment
-
-Copy `.env.example` to `.env` and fill in your credentials:
+Weekly base scan (Python, locally):
 
 ```bash
-cp .env.example .env
+pip install -r scripts/base-scan/requirements.txt
+./scripts/base-scan/run.sh --no-pdf
 ```
 
-Required secrets:
-- `FINNHUB_API_KEY` - Get from [finnhub.io](https://finnhub.io/)
-- `TELEGRAM_BOT_TOKEN` - Create via [@BotFather](https://t.me/botfather)
-- `TELEGRAM_CHAT_ID` - Your personal chat ID
-- `GOOGLE_SHEET_ID` - Your watchlist Google Sheet ID (see [Watchlist](#watchlist) below)
+Secrets live in Infisical; `infisical run -- <command>` injects them without printing values.
 
-### 3. Run Locally
+## Setup signals
 
-```bash
-npm run start
-```
+- **Full Setup 🎯**: RVOL ≥ `MIN_RVOL` and near SMA21 and near the 52-week high and inside the consolidation window.
+- **Close Setup 👀**: RVOL ≥ `MIN_RVOL` and each of the three criteria is at least "close".
 
-### 4. Deploy to GitHub Actions
+Single source of truth: `src/utils/setup.ts`. Formulas: [knowledge/calculations.md](.claude/knowledge/calculations.md).
 
-1. Push to GitHub
-2. Add secrets in repo Settings → Secrets → Actions
-3. Enable the workflow
+## Weekly base scan score
+
+Finds long flat-top bases coiled just under a breakout. Score = `old_score × 0.6 + rs_points (10-week relative strength, max 55) + rs_flag_points`, so a score can go above 100. Before breakout, bases longer than 65 weeks lose points (8, 16 over 104 weeks, 24 over 156). Walk-forward test: `scripts/base-scan/backtest.py`. Unit tests: `pytest scripts/base-scan/test_scan.py`.
 
 ## Watchlist
 
-The watchlist is loaded from a **Google Sheet** at each run. You manage symbols (and optional sectors) in the sheet; the bot fetches it automatically.
-
-### Setup
-
-1. **Create a Google Sheet** with two columns:
-   - **Column A:** Symbol (e.g. `AAPL`, `META`, `EXA.PA`)
-   - **Column B:** Sector (optional; e.g. `Technology`, `Healthcare`). Leave empty for "Other".
-2. **First row** can be a header: `Symbol`, `Sector` (case-insensitive).
-3. **Share the sheet:** Click Share → "Anyone with the link" → **Viewer**.
-4. **Get the Sheet ID** from the URL:
-   `https://docs.google.com/spreadsheets/d/<SHEET_ID>/edit`
-5. Set `GOOGLE_SHEET_ID=<SHEET_ID>` in your `.env` and in GitHub Actions secrets.
+Loaded from a Google Sheet on every run. Column A = symbol (`AAPL`, `EXA.PA`), column B = optional sector. Keep it private: share it with a Google service account, then set `GOOGLE_SHEET_ID` and the service-account credentials (below).
 
 ## Configuration
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `GOOGLE_SHEET_ID` | — | **Required.** Google Sheet ID for watchlist (Column A = symbol, B = sector) |
-| `MIN_RVOL` | 2.0 | Minimum RVOL to trigger signal |
-| `TOP_N` | 999 | Max signals to include in report (999 = effectively unlimited) |
-| `PRICE_CHANGE_THRESHOLD` | 2 | % threshold for "volume w/o price" (silent activity) |
-| `TWELVE_DATA_API_KEY` | — | **Optional.** Fetch RSI/SMA from Twelve Data; also used as fallback when Yahoo fails |
-| `USE_FETCHED_INDICATORS` | true | Set to `false` to always calculate RSI/SMA locally |
-| `CONSOLIDATION_MIN_MONTHS` | 6 | Min base length (months) for full setup ✓ |
-| `CONSOLIDATION_MAX_MONTHS` | 36 | Max base length for full setup ✓ |
-| `CONSOLIDATION_CLOSE_MIN_MONTHS` | 4 | Min base for "close" setup ~ |
-| `ATH_THRESHOLD_PCT` | 20 | Within this % of high = full ✓ |
-| `ATH_CLOSE_THRESHOLD_PCT` | 25 | 20–25% = close ~ |
-| `SMA21_TOUCH_THRESHOLD_PCT` | 3 | Within 3% of SMA21 = full ✓ |
-| `SMA21_CLOSE_THRESHOLD_PCT` | 5 | 3–5% = close ~ |
-| `ENABLE_LLM_SUMMARY` | true | Set to `false` to disable AI-generated summary as first Telegram message |
-| `LLM_PROVIDER` | openai | LLM for summary: `openai`, `perplexity`, or `gemini` |
-| `LLM_MIN_RVOL` | 2 | Min RVOL for LLM analysis; only stocks with RVOL > this get sent. Set 0 to include all signals. |
-| `LLM_PER_STOCK` | true | If true, send each signal to LLM separately (parallel). If false, use single batch summary. |
-| `OPENAI_API_KEY` | — | **Optional.** For LLM summary when `LLM_PROVIDER=openai`; [platform.openai.com](https://platform.openai.com/api-keys) |
-| `PERPLEXITY_API_KEY` | — | **Optional.** For LLM summary when `LLM_PROVIDER=perplexity`; [perplexity.ai](https://www.perplexity.ai/settings/api) |
-| `GEMINI_API_KEY` | — | **Optional.** For LLM summary when `LLM_PROVIDER=gemini`; [Google AI Studio](https://aistudio.google.com/apikey) |
+| `GOOGLE_SHEET_ID` | — | **Required.** Watchlist sheet ID |
+| `GOOGLE_SHEETS_CREDENTIALS_JSON` or `GOOGLE_SHEETS_CREDENTIALS` | — | **Required for a private sheet.** Service-account key: raw JSON (CI) or file path (local) |
+| `FINNHUB_API_KEY` | — | **Required.** News |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | — | **Required.** Failure alerts |
+| `MIN_RVOL` | 2.0 | Minimum RVOL for a signal |
+| `TOP_N` | 999 | Max signals in a report |
+| `PRICE_CHANGE_THRESHOLD` | 2 | % threshold for "volume without price" |
+| `TWELVE_DATA_API_KEY` | — | Optional. Indicators and Yahoo fallback |
+| `USE_FETCHED_INDICATORS` | true | `false` = always calculate RSI/SMA locally |
+| `CONSOLIDATION_MIN_MONTHS` / `_MAX_MONTHS` | 6 / 36 | Base length for full setup |
+| `CONSOLIDATION_CLOSE_MIN_MONTHS` | 4 | Base length for close setup |
+| `ATH_THRESHOLD_PCT` / `ATH_CLOSE_THRESHOLD_PCT` | 20 / 25 | Distance from the high |
+| `SMA21_TOUCH_THRESHOLD_PCT` / `SMA21_CLOSE_THRESHOLD_PCT` | 3 / 5 | Distance from SMA21 |
+| `ENABLE_LLM_SUMMARY` | true | AI summary in the classic report |
+| `LLM_PROVIDER` | openai | `openai`, `perplexity` or `gemini` (matching API key needed) |
+| `LEAN_TELEGRAM_REPORT`, `LEAN_TELEGRAM_FRAGILITY` | off | See [Telegram](#telegram) |
+| `DRY_RUN` | — | Runs everything, sends nothing |
 
-**Documentation:** In Obsidian vault `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Maestro` → `04-knowledge/reference/`, `02-projects/smart-volume-radar/README.md`.
-
-## Sample Output
+## Project structure
 
 ```
-📊 Smart Volume Radar
-📅 2026-02-01 | 12 Signals Found
-━━━━━━━━━━━━━━━━━━━━━━
-
-↗️ NVDA
-📊 RVOL 4.82x  •  Price +8.42%
-📈 RSI 68  •  Above SMA50
-🎯 Setup 🎯
-   SMA21  1.2% ✓   High  -12% from 52w ✓   Base  14mo ✓
-⛓ TV  YF  BIZ
-📑 News: NVIDIA Reports Record Q4 Revenue...
-
-↘️ AMD
-📊 RVOL 3.15x  •  Price -3.21%
-📈 RSI 42  •  Below SMA50
-🎯 Setup 👀
-   SMA21  4.1% ~   High  -18% from 52w ✓   Base  8mo ✓
-⛓ TV  YF
-📑 AMD Faces Supply Chain Challenges...
-
-━━━━━━━━━━━━━━━━━━━━━━
-🔕 Volume w/o Price (Silent Activity)
-MSFT (2.1x), ORCL (2.3x)
+src/                 index.ts (classic scan), lean.ts + lean/ (Lean Radar, on stable)
+  config/ services/ types/ utils/
+scripts/             evaluation, replay, backtest, tv-sync, watchlist-health
+scripts/base-scan/   weekly base scanner (Python): scan.py, push_d1.py, backtest.py
+dashboard/           D1 seed (the app itself is on stable)
+mcp-tv-sync/         local MCP server wrapping tv-sync
+tests/               Jest tests
+.github/workflows/   all schedules
+.claude/             project instructions and knowledge docs
 ```
 
-## Documentation
+More: [CHANGELOG.md](CHANGELOG.md), [docs/](docs/), [docs/standards-for-ci.md](docs/standards-for-ci.md).
 
-**מקור אמת:** הכספת (Obsidian vault). אין כפילות — כל התיעוד בכספת.
+## Related repos
 
-**נתיב הכספת:** `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Maestro`
-
-- **Reference:** `04-knowledge/reference/` — architecture, calculations, message guide, indicator sources
-- **Standards:** `04-knowledge/standards/smart-volume-radar-standards.md`
-- **Plans:** `docs/plans/` — remaining tasks (e.g. `2026-02-27-smart-volume-radar-remaining-tasks.md`)
-
-**הנחיה:** אחרי סיום משימה — עדכן תיעוד בכספת, מחק plan ישן.
-
-אינדקס: `02-projects/smart-volume-radar/README.md`
-
-## Project Structure
-
-```
-smart-volume-radar/
-├── src/
-│   ├── index.ts           # Main entry
-│   ├── config/            # Configuration & Google Sheet watchlist
-│   ├── services/          # Core business logic
-│   │   ├── marketData.ts  # Yahoo Finance (and Twelve Data fallback)
-│   │   ├── rvolCalculator.ts
-│   │   ├── newsService.ts # Finnhub integration
-│   │   └── telegramBot.ts # Telegram messaging
-│   ├── types/             # TypeScript interfaces
-│   └── utils/             # Helpers, technical analysis, error handling
-├── tests/                 # Unit tests
-└── .github/workflows/     # GitHub Actions
-```
-
-## Scripts
-
+`smart-volume-radar-tools` reads this repo's `results/` and `.env` by absolute path. Do not rename or move `results/` or the env vars without checking it first.
 
 ## License
 
