@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-09",
   "watchlists": {
     "Lean Radar - Breakouts": [],
     "Lean Radar - Near": [
@@ -31,6 +31,10 @@
         "ticker": "AVIO",
         "signalDate": "2026-12-08",
         "exchange": "MIL"
+      },
+      {
+        "ticker": "KOG.OL",
+        "signalDate": "2026-12-09"
       }
     ]
   }
