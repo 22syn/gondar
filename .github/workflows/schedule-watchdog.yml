@@ -61,6 +61,8 @@ jobs:
           WORKFLOWS="daily-scan-lean.yml:4 weekly-stats-refresh.yml:10 weekly-analysis.yml:10"
 
           PROBLEMS=""
+          # Real newline: a literal "%0A" is re-encoded by --data-urlencode and shows up as text.
+          NL=$'\n'
           NOW=$(date -u +%s)
 
           for entry in $WORKFLOWS; do
@@ -69,24 +71,24 @@ jobs:
 
             state=$(gh api "repos/$REPO/actions/workflows/$wf" --jq '.state' 2>/dev/null || echo "missing")
             if [ "$state" = "missing" ]; then
-              PROBLEMS="${PROBLEMS}• ${wf}: not found%0A"
+              PROBLEMS="${PROBLEMS}• ${wf}: not found${NL}"
               continue
             fi
             if [ "$state" != "active" ]; then
               # disabled_inactivity is the 60-day auto-disable; disabled_manually is a human.
-              PROBLEMS="${PROBLEMS}• ${wf}: DISABLED (${state})%0A"
+              PROBLEMS="${PROBLEMS}• ${wf}: DISABLED (${state})${NL}"
               continue
             fi
 
             last=$(gh api "repos/$REPO/actions/workflows/$wf/runs?per_page=1" --jq '.workflow_runs[0].created_at // empty' 2>/dev/null || echo "")
             if [ -z "$last" ]; then
-              PROBLEMS="${PROBLEMS}• ${wf}: has never run%0A"
+              PROBLEMS="${PROBLEMS}• ${wf}: has never run${NL}"
               continue
             fi
 
             age_days=$(( (NOW - $(date -u -d "$last" +%s)) / 86400 ))
             if [ "$age_days" -gt "$max_days" ]; then
-              PROBLEMS="${PROBLEMS}• ${wf}: last run ${age_days}d ago (limit ${max_days}d)%0A"
+              PROBLEMS="${PROBLEMS}• ${wf}: last run ${age_days}d ago (limit ${max_days}d)${NL}"
             fi
             echo "$wf: state=$state last_run=${age_days}d ago (limit ${max_days}d)"
           done
@@ -106,7 +108,7 @@ jobs:
             if [ "$lean_age_hours" -ge 1 ]; then
               tv_last=$(gh api "repos/$REPO/actions/workflows/tv-sync.yml/runs?per_page=1" --jq '.workflow_runs[0].created_at // empty' 2>/dev/null || echo "")
               if [ -z "$tv_last" ] || [ "$(date -u -d "$tv_last" +%s)" -lt "$lean_epoch" ]; then
-                PROBLEMS="${PROBLEMS}• tv-sync.yml: did not fire after Lean succeeded at ${lean_created}%0A"
+                PROBLEMS="${PROBLEMS}• tv-sync.yml: did not fire after Lean succeeded at ${lean_created}${NL}"
                 echo "tv-sync.yml: MISSING — Lean succeeded ${lean_age_hours}h ago, no tv-sync run since"
               else
                 echo "tv-sync.yml: last_run=${tv_last} (at/after Lean's ${lean_created}) — OK"
@@ -117,7 +119,11 @@ jobs:
           fi
 
           if [ -n "$PROBLEMS" ]; then
-            echo "problems=$PROBLEMS" >> "$GITHUB_OUTPUT"
+            {
+              echo "problems<<PROBLEMS_EOF"
+              printf '%s' "$PROBLEMS"
+              echo "PROBLEMS_EOF"
+            } >> "$GITHUB_OUTPUT"
             echo "::error::Scheduled workflows are not running as expected"
           else
             echo "All scheduled workflows are active and recent."
