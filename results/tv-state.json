@@ -1,7 +1,12 @@
 {
-  "updatedAt": "2026-12-09",
+  "updatedAt": "2026-12-10",
   "watchlists": {
-    "Lean Radar - Breakouts": [],
+    "Lean Radar - Breakouts": [
+      {
+        "ticker": "ICE",
+        "signalDate": "2026-12-10"
+      }
+    ],
     "Lean Radar - Near": [
       {
         "ticker": "FFH.TO",
@@ -35,6 +40,14 @@
       {
         "ticker": "KOG.OL",
         "signalDate": "2026-12-09"
+      },
+      {
+        "ticker": "CBOE",
+        "signalDate": "2026-12-10"
+      },
+      {
+        "ticker": "DOL.TO",
+        "signalDate": "2026-12-10"
       }
     ]
   }
