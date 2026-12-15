@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12",
+  "updatedAt": "2026-12-15",
   "watchlists": {
     "Lean Radar - Breakouts": [
       {
@@ -24,6 +24,10 @@
         "ticker": "GIVN",
         "signalDate": "2026-12-08",
         "exchange": "SIX"
+      },
+      {
+        "ticker": "YUM",
+        "signalDate": "2026-06-30"
       }
     ],
     "Lean Radar - Creep": [
@@ -48,6 +52,10 @@
       {
         "ticker": "DOL.TO",
         "signalDate": "2026-12-10"
+      },
+      {
+        "ticker": "DIN",
+        "signalDate": "2026-12-15"
       }
     ]
   }
