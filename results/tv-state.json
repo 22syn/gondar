@@ -1,10 +1,14 @@
 {
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-16",
   "watchlists": {
     "Lean Radar - Breakouts": [
       {
         "ticker": "ICE",
         "signalDate": "2026-12-10"
+      },
+      {
+        "ticker": "PERI",
+        "signalDate": "2026-12-16"
       }
     ],
     "Lean Radar - Near": [
@@ -56,6 +60,11 @@
       {
         "ticker": "DIN",
         "signalDate": "2026-12-15"
+      },
+      {
+        "ticker": "ELAL",
+        "signalDate": "2026-12-16",
+        "exchange": "TASE"
       }
     ]
   }
