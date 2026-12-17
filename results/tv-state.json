@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-17",
   "watchlists": {
     "Lean Radar - Breakouts": [
       {
@@ -65,6 +65,10 @@
         "ticker": "ELAL",
         "signalDate": "2026-12-16",
         "exchange": "TASE"
+      },
+      {
+        "ticker": "LIND",
+        "signalDate": "2026-08-07"
       }
     ]
   }
