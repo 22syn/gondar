@@ -9,6 +9,14 @@
       {
         "ticker": "PERI",
         "signalDate": "2026-12-16"
+      },
+      {
+        "ticker": "FFH.TO",
+        "signalDate": "2026-12-18"
+      },
+      {
+        "ticker": "AMT",
+        "signalDate": "2026-12-18"
       }
     ],
     "Lean Radar - Near": [
@@ -32,6 +40,11 @@
       {
         "ticker": "YUM",
         "signalDate": "2026-06-30"
+      },
+      {
+        "ticker": "AVIO",
+        "signalDate": "2026-12-18",
+        "exchange": "MIL"
       }
     ],
     "Lean Radar - Creep": [
@@ -69,6 +82,11 @@
       {
         "ticker": "LIND",
         "signalDate": "2026-08-07"
+      },
+      {
+        "ticker": "LSEG",
+        "signalDate": "2026-12-18",
+        "exchange": "LSE"
       }
     ]
   }
