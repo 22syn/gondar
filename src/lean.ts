@@ -16,7 +16,7 @@ import {
     validateConfig,
     getSectorForTicker,
 } from './config/index.js';
-import { fetchAllStocksAsOfDate, fetchSpy63dReturn, fetchMarketRegime } from './services/marketData.js';
+import { fetchAllStocksAsOfDate, fetchSpy63dReturn, fetchMarketRegime, normalizePriceUnitJumps } from './services/marketData.js';
 import { applyRSPercentile } from './utils/rsPercentile.js';
 import { ingestRsToD1 } from './utils/rsD1Ingest.js';
 import { evaluateMomentumSetup } from './utils/setup.js';
@@ -48,6 +48,7 @@ import { formatLeanReport, type LeanScanResult } from './lean/format.js';
 import { attachGraduated } from './lean/graduates.js';
 import { writeTradingViewWatchlist } from './lean/tradingViewWatchlist.js';
 import { writeDashboardRows } from './lean/dashboardRows.js';
+import { weinsteinStage } from './utils/weinsteinStage.js';
 import { writeLeanSnapshot } from './utils/snapshotWriter.js';
 import { calculateSMA, calculateWilliamsR } from './utils/technicalAnalysis.js';
 import path from 'node:path';
@@ -182,6 +183,11 @@ async function main(): Promise<void> {
         for (const s of stocks) {
             const o = ohlcByTicker.get(s.ticker);
             if (!o) continue;
+            // Stage on a unit-normalised copy: a shekel/agorot step in a .TA series would
+            // otherwise flip the 200-day average. Display only, like W%R.
+            const series = { closes: [...o.closes], highs: [...o.highs], lows: [...o.lows], opens: [...o.closes] };
+            normalizePriceUnitJumps(series);
+            s.weinsteinStage = weinsteinStage(series.closes);
             const wr = calculateWilliamsR(o.highs, o.lows, o.closes);
             if (wr != null) {
                 s.wr14 = wr;

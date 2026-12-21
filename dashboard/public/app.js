@@ -82,6 +82,14 @@ const EXCHANGE_SUFFIX = {
   VIE: '.VI', TWSE: '.TW', KRX: '.KS', BMFBOVESPA: '.SA', BME: '.MC',
 };
 
+/** Stage 4 is spelled out: a volume or pullback signal there is not a buy signal. */
+function stageHTML(stage) {
+  if (stage === 4) return '<span class="num-down" style="white-space:nowrap" title="מגמת ירידה — לא אות קנייה">4 ↓ ירידה</span>';
+  if (stage === 2) return '<span class="num-up" title="מגמת עלייה">2</span>';
+  const title = stage === 3 ? 'ראש שוק' : 'בסיס';
+  return `<span title="${title}">${Number(stage)}</span>`;
+}
+
 /** Table column definitions: [key, hebrewLabel, cssClass] */
 const COLS = [
   ['ticker',    'טיקר',      'col-ticker'],
@@ -93,6 +101,7 @@ const COLS = [
   ['avwap_ath_pct', 'vs AVWAP', 'col-mono'],
   ['day_pct',   'יום%',      'col-mono'],
   ['stage2',    'S2',        'col-mono'],
+  ['w_stage',   'שלב',       'col-mono'],
   ['rs',        'RS',        'col-mono'],
   ['score',     'Score',     'col-score'],
   ['wr14',      'W%R',       'col-mono'],
@@ -1102,6 +1111,12 @@ function renderTable() {
         case 'stage2':
           inner = r.stage2 ? `<span class="num-up" title="Stage 2">${iconHTML('check')}</span>` : '';
           break;
+        case 'w_stage': {
+          // Approximate Weinstein stage. Display only. Null for rows that predate the column,
+          // histories under 200 bars, and setup-only rows.
+          if (r.w_stage == null) return `<td class="${cls}" data-v="-1">—</td>`;
+          return `<td class="${cls}" data-v="${r.w_stage}">${stageHTML(r.w_stage)}</td>`;
+        }
         case 'rs': {
           // RS percentile — the ranking metric that survived the 2y score study.
           if (r.rs == null) return `<td class="${cls}" data-v="-1">—</td>`;
@@ -1368,6 +1383,7 @@ function openDeepDive(r, opener = null) {
     ['לפיבוט', r.dist_pivot != null ? fmtPct(r.dist_pivot) : '—'],
     ['מחיר',   fmtPrice(r.price)],
     ['Stage2', r.stage2 ? `${iconHTML('check')}כן` : `${iconHTML('close')}לא`],
+    ['שלב',    r.w_stage == null ? '—' : stageHTML(r.w_stage)],
     ['אזור',   r.region || '—'],
   ];
 
