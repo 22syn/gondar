@@ -16,17 +16,18 @@ const BASE_COLS = 'scan_date,ticker,region,sector,signal,signals,signal_count,rv
  * absent from the payload in the meantime, which the client already handles
  * (it renders "—").
  *
- * Tiers, richest first: 'full' (+ w_stage), 'noStage' (wr14 + avwap_ath_pct), 'noAvwap' (wr14 only —
+ * Tiers, richest first: 'full' (+ tech_tags), 'noTags' (+ w_stage), 'noStage' (wr14 + avwap_ath_pct), 'noAvwap' (wr14 only —
  * D1 has migration 0004 but not 0005), 'legacy' (neither).
  */
-export type ColumnTier = 'full' | 'noStage' | 'noAvwap' | 'legacy';
-export const COLUMN_TIERS: readonly ColumnTier[] = ['full', 'noStage', 'noAvwap', 'legacy'];
+export type ColumnTier = 'full' | 'noTags' | 'noStage' | 'noAvwap' | 'legacy';
+export const COLUMN_TIERS: readonly ColumnTier[] = ['full', 'noTags', 'noStage', 'noAvwap', 'legacy'];
 
 const SELECT = (tier: ColumnTier = 'full'): string => {
   const wr14 = tier === 'legacy' ? '' : ',wr14';
-  const avwap = tier === 'full' || tier === 'noStage' ? ',avwap_ath_pct' : '';
-  const stage = tier === 'full' ? ',w_stage' : '';
-  return `SELECT ${BASE_COLS}${wr14}${avwap}${stage},ingested_at,rs FROM lean_signals`;
+  const avwap = tier === 'noAvwap' || tier === 'legacy' ? '' : ',avwap_ath_pct';
+  const stage = tier === 'full' || tier === 'noTags' ? ',w_stage' : '';
+  const tags = tier === 'full' ? ',tech_tags' : '';
+  return `SELECT ${BASE_COLS}${wr14}${avwap}${stage}${tags},ingested_at,rs FROM lean_signals`;
 };
 
 export function buildSignalsQuery(p: SignalParams, tier: ColumnTier = 'full'): Query {

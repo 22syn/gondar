@@ -213,6 +213,6 @@ describe('optional column guard (wr14, avwap_ath_pct)', () => {
   });
 
   it('tiers are ordered richest first', () => {
-    expect(COLUMN_TIERS).toEqual(['full', 'noStage', 'noAvwap', 'legacy']);
+    expect(COLUMN_TIERS).toEqual(['full', 'noTags', 'noStage', 'noAvwap', 'legacy']);
   });
 });
