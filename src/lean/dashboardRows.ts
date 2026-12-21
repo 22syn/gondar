@@ -43,6 +43,8 @@ export interface Row {
    *  everyone who bought since the peak). DISPLAY ONLY — scoreRow must never read it. Optional:
    *  reconstructed rows have no volume series, and old rows predate the column. */
   avwapAthPct?: number | null;
+  /** Approximate Weinstein stage 1-4. DISPLAY ONLY — scoreRow must never read it. */
+  wStage?: number | null;
 }
 
 const BASE: Record<SignalKind, number> = {
@@ -103,6 +105,7 @@ function buildRow(
     dayPct: stock.priceChange ?? 0, stage2: isStage2(stock),
     distPivot, price: stock.lastPrice ?? 0, wr14: stock.wr14 ?? null,
     avwapAthPct: pctVsAvwapAth(stock),
+    wStage: stock.weinsteinStage ?? null,
   };
   return { ...r, score: scoreRow(r, ctx) };
 }
