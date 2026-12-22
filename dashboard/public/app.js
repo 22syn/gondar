@@ -90,6 +90,25 @@ function stageHTML(stage) {
   return `<span title="${title}">${Number(stage)}</span>`;
 }
 
+/** Daily event tags. A buy-side tag inside a stage-4 downtrend is greyed and says so. */
+const TAG_LABELS = {
+  reclaim21: ['חזר מעל 21', 'buy'], reclaim50: ['חזר מעל 50', 'buy'],
+  lost21: ['שבר 21', 'sell'], lost50: ['שבר 50', 'sell'],
+  pocketPivot: ['כיס פיבוט', 'buy'], distribution: ['הפצה ליד השיא', 'sell'],
+};
+function tagList(r) {
+  return String(r.tech_tags || '').split(',').filter((t) => Object.hasOwn(TAG_LABELS, t));
+}
+function tagsHTML(r) {
+  return tagList(r).map((t) => {
+    const [label, side] = TAG_LABELS[t];
+    const muted = side === 'buy' && r.w_stage === 4;
+    const cls = muted ? '' : side === 'buy' ? 'num-up' : 'num-down';
+    const title = muted ? 'במגמת ירידה — לא אות קנייה' : '';
+    return `<span class="${cls}" style="white-space:nowrap${muted ? ';opacity:.55' : ''}" title="${title}">${label}</span>`;
+  }).join(' · ');
+}
+
 /** Table column definitions: [key, hebrewLabel, cssClass] */
 const COLS = [
   ['ticker',    'טיקר',      'col-ticker'],
@@ -102,6 +121,7 @@ const COLS = [
   ['day_pct',   'יום%',      'col-mono'],
   ['stage2',    'S2',        'col-mono'],
   ['w_stage',   'שלב',       'col-mono'],
+  ['tech_tags', 'תגיות',     'col-tags'],
   ['rs',        'RS',        'col-mono'],
   ['score',     'Score',     'col-score'],
   ['wr14',      'W%R',       'col-mono'],
@@ -1117,6 +1137,10 @@ function renderTable() {
           if (r.w_stage == null) return `<td class="${cls}" data-v="-1">—</td>`;
           return `<td class="${cls}" data-v="${r.w_stage}">${stageHTML(r.w_stage)}</td>`;
         }
+        case 'tech_tags': {
+          const list = tagList(r);
+          return `<td class="${cls}" data-v="${list.length}">${list.length ? tagsHTML(r) : '—'}</td>`;
+        }
         case 'rs': {
           // RS percentile — the ranking metric that survived the 2y score study.
           if (r.rs == null) return `<td class="${cls}" data-v="-1">—</td>`;
@@ -1384,6 +1408,7 @@ function openDeepDive(r, opener = null) {
     ['מחיר',   fmtPrice(r.price)],
     ['Stage2', r.stage2 ? `${iconHTML('check')}כן` : `${iconHTML('close')}לא`],
     ['שלב',    r.w_stage == null ? '—' : stageHTML(r.w_stage)],
+    ['תגיות',  tagList(r).length ? tagsHTML(r) : '—'],
     ['אזור',   r.region || '—'],
   ];
 

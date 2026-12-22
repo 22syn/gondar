@@ -92,6 +92,8 @@ export interface StockData {
     wr14?: number;
     /** Approximate Weinstein stage, set by lean.ts. Display only. */
     weinsteinStage?: 1 | 2 | 3 | 4 | null;
+    /** Daily event tags (utils/techTags.ts), set by lean.ts. Display only. */
+    techTags?: string[];
     /** Trading days since last touch of 52w high */
     daysSinceAth?: number;
     /** Consecutive green-day count over last 15 bars (close[i] > close[i-1]) */

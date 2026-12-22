@@ -45,6 +45,8 @@ export interface Row {
   avwapAthPct?: number | null;
   /** Approximate Weinstein stage 1-4. DISPLAY ONLY — scoreRow must never read it. */
   wStage?: number | null;
+  /** Daily event tags. DISPLAY ONLY — scoreRow must never read it. */
+  techTags?: string[];
 }
 
 const BASE: Record<SignalKind, number> = {
@@ -106,6 +108,7 @@ function buildRow(
     distPivot, price: stock.lastPrice ?? 0, wr14: stock.wr14 ?? null,
     avwapAthPct: pctVsAvwapAth(stock),
     wStage: stock.weinsteinStage ?? null,
+    techTags: stock.techTags ?? [],
   };
   return { ...r, score: scoreRow(r, ctx) };
 }

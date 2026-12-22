@@ -9,16 +9,16 @@ const row = {
   rvol: 3.6, athPct: -22, dayPct: 2.8, stage2: 1,
   distPivot: null, score: 90, price: 343, wr14: -18.5, avwapAthPct: 11.1,
 };
-const PARAMS_PER_ROW = 18;
+const PARAMS_PER_ROW = 19;
 
 describe('buildUpsertBatches', () => {
-  it('produces INSERT OR REPLACE with 18 params per row (incl. wr14, avwap_ath_pct, w_stage + ingested_at)', () => {
+  it('produces INSERT OR REPLACE with 19 params per row (incl. wr14, avwap_ath_pct, w_stage, tech_tags + ingested_at)', () => {
     const batches = buildUpsertBatches([row as never], STAMP, 100);
     expect(batches).toHaveLength(1);
     expect(batches[0].sql).toMatch(/INSERT OR REPLACE INTO lean_signals/);
     expect(batches[0].sql).toMatch(/signals,signal_count/);
     expect(batches[0].sql).toMatch(/ingested_at/);
-    expect(batches[0].sql).toMatch(/wr14,avwap_ath_pct,w_stage,ingested_at/);
+    expect(batches[0].sql).toMatch(/wr14,avwap_ath_pct,w_stage,tech_tags,ingested_at/);
     expect(batches[0].params).toHaveLength(PARAMS_PER_ROW);
     expect(batches[0].params[1]).toBe('ARM');
     // signals is stored as a comma-joined string; signal_count follows it
@@ -29,7 +29,11 @@ describe('buildUpsertBatches', () => {
     expect(batches[0].params[15]).toBe(11.1);
     // ingested_at is the last param of the row
     expect(batches[0].params[16]).toBeNull(); // w_stage absent on this row
-    expect(batches[0].params[17]).toBe(STAMP);
+    expect(batches[0].params[18]).toBe(STAMP);
+  });
+  it('writes tags comma-joined, null when there are none', () => {
+    expect(buildUpsertBatches([{ ...row, techTags: ['lost21', 'lost50'] } as never], STAMP, 100)[0].params[17]).toBe('lost21,lost50');
+    expect(buildUpsertBatches([{ ...row, techTags: [] } as never], STAMP, 100)[0].params[17]).toBeNull();
   });
   it('writes w_stage before the ingested_at stamp', () => {
     const batches = buildUpsertBatches([{ ...row, wStage: 4 } as never], STAMP, 100);
@@ -50,7 +54,7 @@ describe('buildUpsertBatches', () => {
     const { avwapAthPct: _omitted, ...noAvwap } = row;
     const batches = buildUpsertBatches([noAvwap as never], STAMP, 100);
     expect(batches[0].params[15]).toBeNull();
-    expect(batches[0].params[17]).toBe(STAMP);
+    expect(batches[0].params[18]).toBe(STAMP);
   });
   it('default batch size stays under the 100-bound-param D1 cap', () => {
     const rows = Array.from({ length: 12 }, () => row);

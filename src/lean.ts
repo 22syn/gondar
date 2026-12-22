@@ -49,6 +49,7 @@ import { attachGraduated } from './lean/graduates.js';
 import { writeTradingViewWatchlist } from './lean/tradingViewWatchlist.js';
 import { writeDashboardRows } from './lean/dashboardRows.js';
 import { weinsteinStage } from './utils/weinsteinStage.js';
+import { techTags } from './utils/techTags.js';
 import { writeLeanSnapshot } from './utils/snapshotWriter.js';
 import { calculateSMA, calculateWilliamsR } from './utils/technicalAnalysis.js';
 import path from 'node:path';
@@ -63,7 +64,7 @@ const __moduleDir = path.dirname(fileURLToPath(import.meta.url));
  */
 async function fetchOHLCSeries(
     ticker: string
-): Promise<{ closes: number[]; highs: number[]; lows: number[] } | null> {
+): Promise<{ closes: number[]; highs: number[]; lows: number[]; volumes: number[]; dates: string[] } | null> {
     const url =
         `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}` +
         `?interval=1d&range=2y`;
@@ -79,21 +80,28 @@ async function fetchOHLCSeries(
         const data = (await r.json()) as {
             chart?: {
                 result?: Array<{
+                    meta?: { gmtoffset?: number };
+                    timestamp?: number[];
                     indicators?: {
                         quote?: Array<{
                             close?: (number | null)[];
                             high?: (number | null)[];
                             low?: (number | null)[];
+                            volume?: (number | null)[];
                         }>;
                     };
                 }>;
             };
         };
-        const q = data?.chart?.result?.[0]?.indicators?.quote?.[0];
+        const res = data?.chart?.result?.[0];
+        const q = res?.indicators?.quote?.[0];
+        const offset = res?.meta?.gmtoffset ?? 0;
         if (!q?.close) return null;
         const closes: number[] = [];
         const highs: number[] = [];
         const lows: number[] = [];
+        const volumes: number[] = [];
+        const dates: string[] = [];
         for (let i = 0; i < q.close.length; i++) {
             const c = q.close[i];
             const h = q.high?.[i];
@@ -102,8 +110,11 @@ async function fetchOHLCSeries(
             closes.push(c);
             highs.push(h ?? c);
             lows.push(l ?? c);
+            volumes.push(q.volume?.[i] ?? 0);
+            const ts = res?.timestamp?.[i];
+            dates.push(ts == null ? '' : new Date((ts + offset) * 1000).toISOString().slice(0, 10));
         }
-        return { closes, highs, lows };
+        return { closes, highs, lows, volumes, dates };
     } catch {
         return null;
     }
@@ -165,7 +176,7 @@ async function main(): Promise<void> {
         // For consolidation detection we ALSO need the raw OHLC series.
         // Fetch in parallel (p-limit 5 via Promise.all batching to keep things simple).
         logger.info('🔍 Fetching OHLC series for consolidation detection...');
-        const ohlcByTicker = new Map<string, { closes: number[]; highs: number[]; lows: number[] }>();
+        const ohlcByTicker = new Map<string, NonNullable<Awaited<ReturnType<typeof fetchOHLCSeries>>>>();
         const BATCH = 5;
         for (let i = 0; i < stocks.length; i += BATCH) {
             const batch = stocks.slice(i, i + BATCH);
@@ -183,11 +194,15 @@ async function main(): Promise<void> {
         for (const s of stocks) {
             const o = ohlcByTicker.get(s.ticker);
             if (!o) continue;
-            // Stage on a unit-normalised copy: a shekel/agorot step in a .TA series would
-            // otherwise flip the 200-day average. Display only, like W%R.
-            const series = { closes: [...o.closes], highs: [...o.highs], lows: [...o.lows], opens: [...o.closes] };
+            // Stage and tags describe the scan date itself: a delayed run can already see the
+            // next session's partial bar, so cut there. Normalised copy because a shekel/agorot
+            // step in a .TA series would flip the averages. Display only.
+            const end = o.dates.findIndex((d) => d > scanDate);
+            const cut = end === -1 ? o.closes.length : end;
+            const series = { closes: o.closes.slice(0, cut), highs: o.highs.slice(0, cut), lows: o.lows.slice(0, cut), opens: o.closes.slice(0, cut) };
             normalizePriceUnitJumps(series);
             s.weinsteinStage = weinsteinStage(series.closes);
+            s.techTags = techTags(series.closes, series.highs, o.volumes.slice(0, cut));
             const wr = calculateWilliamsR(o.highs, o.lows, o.closes);
             if (wr != null) {
                 s.wr14 = wr;

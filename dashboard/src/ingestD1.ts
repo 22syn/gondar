@@ -10,10 +10,12 @@ export interface Row {
   avwapAthPct?: number | null;
   /** Approximate Weinstein stage 1-4. Display only. */
   wStage?: number | null;
+  /** Daily event tags. Display only. */
+  techTags?: string[];
 }
 export interface Batch { sql: string; params: unknown[]; }
 
-const COLS = '(scan_date,ticker,region,sector,signal,signals,signal_count,rvol,ath_pct,day_pct,stage2,dist_pivot,score,price,wr14,avwap_ath_pct,w_stage,ingested_at)';
+const COLS = '(scan_date,ticker,region,sector,signal,signals,signal_count,rvol,ath_pct,day_pct,stage2,dist_pivot,score,price,wr14,avwap_ath_pct,w_stage,tech_tags,ingested_at)';
 
 /**
  * Delete-first batches: one DELETE per distinct scan_date in `rows`, so a
@@ -26,18 +28,18 @@ export function buildDeleteBatches(rows: Row[]): Batch[] {
   return dates.map((d) => ({ sql: 'DELETE FROM lean_signals WHERE scan_date = ?', params: [d] }));
 }
 
-// batchSize 5: D1 caps at 100 bound params/query; 18 cols × 5 = 90 (× 6 would be 108 and fail).
+// batchSize 5: D1 caps at 100 bound params/query; 19 cols × 5 = 95 (× 6 would be 114 and fail).
 export function buildUpsertBatches(rows: Row[], ingestedAt: string, batchSize = 5): Batch[] {
   const batches: Batch[] = [];
   for (let i = 0; i < rows.length; i += batchSize) {
     const slice = rows.slice(i, i + batchSize);
-    const placeholders = slice.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
+    const placeholders = slice.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
     const params: unknown[] = [];
     for (const r of slice) {
       params.push(r.scanDate, r.ticker, r.region, r.sector, r.signal,
         r.signals.join(','), r.signalCount, r.rvol,
         r.athPct, r.dayPct, r.stage2, r.distPivot, r.score, r.price, r.wr14 ?? null,
-        r.avwapAthPct ?? null, r.wStage ?? null, ingestedAt);
+        r.avwapAthPct ?? null, r.wStage ?? null, r.techTags?.join(',') || null, ingestedAt);
     }
     batches.push({ sql: `INSERT OR REPLACE INTO lean_signals ${COLS} VALUES ${placeholders}`, params });
   }
@@ -79,6 +81,12 @@ export async function ensureSchema(cfg: D1Config): Promise<void> {
   // migration 0005_add_avwap_ath_pct.sql, same self-applying pattern.
   try {
     await runBatch({ sql: 'ALTER TABLE lean_signals ADD COLUMN avwap_ath_pct REAL', params: [] }, cfg);
+  } catch (e) {
+    if (!/duplicate column/i.test((e as Error).message)) throw e;
+  }
+  // migration 0008_add_tech_tags.sql, same self-applying pattern.
+  try {
+    await runBatch({ sql: 'ALTER TABLE lean_signals ADD COLUMN tech_tags TEXT', params: [] }, cfg);
   } catch (e) {
     if (!/duplicate column/i.test((e as Error).message)) throw e;
   }
