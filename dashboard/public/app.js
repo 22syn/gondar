@@ -982,6 +982,7 @@ function visibleRows() {
   const sig  = $('#f-signal').value;
   const s2   = $('#f-stage2').checked;
   const grad = $('#f-grad').checked;
+  const hide4 = $('#f-hide4').checked;
 
   hiddenNearCount = 0;
 
@@ -994,6 +995,9 @@ function visibleRows() {
         !(r.signals || '').split(',').map((s) => s.trim()).includes(sig)) return false;
     if (s2   && r.stage2 !== 1)     return false;
     if (grad && !r.graduated_from)  return false;
+    // Display filter only. A ticker search still finds the row, so it never comes back empty.
+    // Rows with no stage (older days, setup-only) stay visible.
+    if (hide4 && !q && r.w_stage === 4) return false;
 
     // Near-tier filter: hide near-* rows unless showNear is on, the user
     // explicitly selected a near signal from the dropdown, they searched for a
@@ -1988,7 +1992,7 @@ function switchTab(name) {
 
 async function boot() {
   // Wire filter controls
-  ['#search', '#f-region', '#f-signal', '#f-stage2', '#f-grad'].forEach((sel) =>
+  ['#search', '#f-region', '#f-signal', '#f-stage2', '#f-grad', '#f-hide4'].forEach((sel) =>
     $(sel).addEventListener('input', renderTable)
   );
 
