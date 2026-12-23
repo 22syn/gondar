@@ -79,10 +79,9 @@ export function getLastTradingDay(now: Date = new Date()): string {
     // old weekday/UTC mix could skip entirely, letting a weekend date reach the scan.
     //
     // Holidays were "Phase 1: weekends only" until 2026-08-16. The gap was not theoretical:
-    // Labor Day is Monday 2026-09-07, the scan is scheduled Mon-Fri, and the frozen OOS log
-    // takes one immutable row per returned date — so that Monday would have recorded a day
-    // the market never opened. Walking back means the holiday's scan re-reports the previous
-    // session instead, and appendOosLogRow upserts, so the row is a no-op rather than junk.
+    // Labor Day is Monday 2026-09-07 and the scan is scheduled Mon-Fri, so without this
+    // the holiday would be recorded as a day the market never opened. Walking back means
+    // the holiday's scan re-reports the previous session instead.
     //
     // Loop, not an if: Christmas 2026 is Friday 12-25, so 12-26/27 is a weekend and the walk
     // has to cross both kinds in one pass.

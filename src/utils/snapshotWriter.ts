@@ -35,25 +35,6 @@ export interface SnapshotMeta {
         failed: string[];
     };
     topSectors?: Array<{ sector: string; rank: number; median63d: number; count: number }>;
-    /** Purple List fragility gauge scalars (display-only; D1 holds the full series). */
-    fragility?: {
-        score: number | null;
-        prevScore: number | null;
-        crossedUp: boolean;
-        /** Watch tier (wick+dist+disp z-mean). */
-        core3?: number | null;
-        core3CrossedUp?: boolean;
-        /** Contextual volume climax (model v2). */
-        climax?: number | null;
-        /** Which Watch-tier condition fired: core3, climax, both, or none. */
-        watchTrigger?: 'core3' | 'climax' | 'both' | null;
-        /** Capitulation Score (מד המיצוי) — descriptive only, no alert wired to it. */
-        capitulation?: number | null;
-        canaryCount: number;
-        indexNearHigh: boolean;
-        indexValue: number;
-        drawdownPct: number;
-    };
 }
 
 /** Radar-specific snapshot (main scanner). */

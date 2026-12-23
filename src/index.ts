@@ -15,9 +15,7 @@ import { enrichWithFundamentals } from './services/finnhubFundamentals.js';
 import { calculateRVOL } from './services/rvolCalculator.js';
 // News enrichment removed 2026-05-22 (Finnhub news feature deprecated).
 // `enrichWithFundamentals` (separate concern — earnings + EPS) still imported above.
-import { sendDailyReport, sendTelegramMessage, formatMonitorTelegramMessage, formatFragilityAlert, formatFragilityWatchAlert, GraduationInfo, MonitorMeta } from './services/telegramBot.js';
-import { computePurpleFragility } from './services/purpleFragility.js';
-import { appendOosLogRow } from './utils/oosLog.js';
+import { sendDailyReport, sendTelegramMessage, formatMonitorTelegramMessage, GraduationInfo, MonitorMeta } from './services/telegramBot.js';
 import { loadMonitorState, saveMonitorState } from './utils/monitorStore.js';
 import { updateMonitorState } from './services/monitorTracker.js';
 import { RVOLResult, MarketStatus, StockData } from './types/index.js';
@@ -127,18 +125,6 @@ async function main(): Promise<void> {
         const marketHealth = await fetchMarketHealth(scanDate);
         if (marketHealth) {
             logger.info(`🩺 Market health: ${marketHealth.label} (${marketHealth.score}/3)`);
-        }
-        // Purple List fragility score (display + separate crossing alert; gates nothing).
-        const fragility = await computePurpleFragility(scanDate);
-        if (fragility?.latest.score != null) {
-            logger.info(
-                `🟣 Fragility score: ${fragility.latest.score.toFixed(2)} ` +
-                `(prev ${fragility.prevScore?.toFixed(2) ?? '—'}) | ` +
-                `core3: ${fragility.latest.core3?.toFixed(2) ?? '—'} | ` +
-                `climax: ${fragility.latest.climax?.toFixed(2) ?? '—'} | ` +
-                `capitulation: ${fragility.latest.capitulation?.toFixed(2) ?? '—'}` +
-                (fragility.crossedUp ? ' ⚠️ CROSSED (mean6+nearHigh)' : fragility.core3CrossedUp ? ` 🟡 Watch crossed (${fragility.watchTrigger})` : '')
-            );
         }
         const { stocks, failedTickers } = await fetchAllStocksAsOfDate(tickers, scanDate);
 
@@ -395,30 +381,7 @@ async function main(): Promise<void> {
             graduations,
             monitorMetaByTicker,
             marketHealth,
-            fragility,
         });
-
-        // Fragility threshold-crossing alerts — separate messages, never fail the scan.
-        // 🔴 Alert (mean6>=1.0 AND indexNearHigh) wins over 🟡 Watch
-        // (core3>=1.0 OR climax>=1.5 AND indexNearHigh) on the same day.
-        // The 🟡 message additionally requires watchAlertable: a climax-only
-        // crossing stays on the dashboard but is not worth an interruption
-        // (33% precision vs a 31% base rate — see watchAlertable's contract).
-        if (fragility?.crossedUp) {
-            try {
-                await sendTelegramMessage(formatFragilityAlert(fragility));
-                logger.info('⚠️ Fragility crossing alert sent to Telegram');
-            } catch (fragErr) {
-                logger.warn('Fragility alert send failed (non-fatal): ' + (fragErr as Error).message);
-            }
-        } else if (fragility?.core3CrossedUp && fragility.watchAlertable) {
-            try {
-                await sendTelegramMessage(formatFragilityWatchAlert(fragility));
-                logger.info(`🟡 Fragility Watch (${fragility.watchTrigger}) alert sent to Telegram`);
-            } catch (fragErr) {
-                logger.warn('Fragility watch alert send failed (non-fatal): ' + (fragErr as Error).message);
-            }
-        }
 
         // JSON history keeps the legacy 3-path + silent set so backtest scripts still see them.
         // sector is already populated on stocks (see line ~130 — assigned before applySectorRanks).
@@ -433,19 +396,6 @@ async function main(): Promise<void> {
             resultsDir
         );
         logger.info(`📁 Saved results to ${resultsDir}/scan-${scanDate}.json`);
-
-        // 8.05 Retired 2026-08-12: this pipeline no longer writes setup_signals,
-        // rs_daily, or fragility_daily to D1. Lean/stable's ingest (verified
-        // byte-parity against this same logic before the cutover) is now the
-        // sole writer for all three, ending the parallel-write window that ran
-        // during migration. fragilityD1Ingest.ts survives only as the manual
-        // backfill path behind scripts/ingest-fragility.ts.
-        //
-        // 8.06 Frozen OOS scorecard row → results/oos_log.csv (append-only,
-        // soft-fail). This is the ONLY record of what the gauge said in real
-        // time on this day; D1's series is owned and recomputed elsewhere now,
-        // and can drift from it.
-        appendOosLogRow(fragility, scanDate, resultsDir);
 
         // 8.1 Write TradingView watchlist files (BUY + WATCH) for nightly TV sync.
         // Files land in results/ alongside scan-*.json so the daily-scan GHA
@@ -483,22 +433,6 @@ async function main(): Promise<void> {
                             median63d: info.median63d,
                             count: info.count,
                         })),
-                    fragility: fragility
-                        ? {
-                              score: fragility.latest.score,
-                              prevScore: fragility.prevScore,
-                              crossedUp: fragility.crossedUp,
-                              core3: fragility.latest.core3,
-                              core3CrossedUp: fragility.core3CrossedUp,
-                              climax: fragility.latest.climax,
-                              watchTrigger: fragility.watchTrigger,
-                              capitulation: fragility.latest.capitulation,
-                              canaryCount: fragility.canaryCount,
-                              indexNearHigh: fragility.indexNearHigh,
-                              indexValue: fragility.latest.indexValue,
-                              drawdownPct: fragility.latest.drawdownPct,
-                          }
-                        : undefined,
                     actionDistribution: computeActionDistribution(stocks),
                     telegramSentCount: finalSignals.length,
                     stocks,
