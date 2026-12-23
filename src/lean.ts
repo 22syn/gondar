@@ -21,12 +21,9 @@ import { applyRSPercentile } from './utils/rsPercentile.js';
 import { ingestRsToD1 } from './utils/rsD1Ingest.js';
 import { evaluateMomentumSetup } from './utils/setup.js';
 import { ingestSetupToD1 } from './utils/setupD1Ingest.js';
-import { computePurpleFragility } from './services/purpleFragility.js';
 import { computeMarketContext } from './services/marketContext.js';
 import { ingestMarketContextToD1 } from './utils/marketContextD1Ingest.js';
-import { ingestFragilityToD1 } from './utils/fragilityD1Ingest.js';
-import { sendTelegramMessage, chunkMessage, formatFragilityAlert, formatFragilityWatchAlert } from './services/telegramBot.js';
-import { appendOosLogRow } from './utils/oosLog.js';
+import { sendTelegramMessage, chunkMessage } from './services/telegramBot.js';
 import { getLastTradingDay } from './utils/tradingDate.js';
 import logger from './utils/logger.js';
 import { formatErrorForTelegram } from './utils/errorHandler.js';
@@ -363,7 +360,7 @@ async function main(): Promise<void> {
         await ingestSetupToD1(stocks, scanDate);
 
         // Market Context — six market-wide gauges + Williams %R for SPY/QQQ.
-        // Display only: it gates nothing, exactly like Purple Fragility below.
+        // Display only: it gates nothing.
         // Wrapped because it runs after the report has already gone out, so no
         // failure here may take the scan down with it.
         try {
@@ -385,73 +382,6 @@ async function main(): Promise<void> {
         } catch (mcErr) {
             logger.error(
                 `🌍 Market context failed (scan unaffected): ${mcErr instanceof Error ? mcErr.message : String(mcErr)}`
-            );
-        }
-
-        // Purple Fragility -> fragility_daily (slice 3 of 3, 2026-08-08).
-        // Independent of `stocks`: it scores its own 10-ticker basket from
-        // config/purple-list.json, so it needs nothing from the scan above and
-        // a failure here cannot affect the signals already reported.
-        // One row per trading day — the dashboard's Fragility panel reads it.
-        try {
-            const fragility = await computePurpleFragility(scanDate);
-            await ingestFragilityToD1(fragility, scanDate);
-
-            // The two things Smart used to own, moved here 2026-08-16 when it was
-            // retired. Both are gated on DRY_RUN for the same reason the report
-            // above is: this scan runs twice on weekdays (20:15 primary, 23:45
-            // settled-close refresh), and both of these must happen exactly once
-            // per trading day. Smart ran once so it never needed the guard.
-            if (!process.env.DRY_RUN) {
-                // Frozen out-of-sample record: one immutable row per day since
-                // 2026-07-19, and the dataset the next fragility calibration is
-                // built from. Append-only by contract — appendOosLogRow is a
-                // no-op if the day is already written, so a re-run cannot
-                // duplicate a row.
-                try {
-                    appendOosLogRow(fragility, scanDate, path.join(__moduleDir, '..', 'results'));
-                } catch (oosErr) {
-                    logger.warn(
-                        'OOS log append failed (non-fatal): ' + (oosErr as Error).message
-                    );
-                }
-
-                // Threshold-crossing alerts — separate messages, never fail the
-                // scan. 🔴 Alert (mean6>=1.0 AND indexNearHigh) wins over 🟡 Watch
-                // (core3>=1.0) on the same day. The 🟡 message additionally
-                // requires watchAlertable: a climax-only crossing stays on the
-                // dashboard but is not worth an interruption (33% precision vs a
-                // 31% base rate — see watchAlertable's contract).
-                // Off by default since 2026-12-04 (dashboard only): the Fragility panel
-                // already shows the crossing. LEAN_TELEGRAM_FRAGILITY=1 brings the
-                // messages back.
-                const sendFragilityAlerts = process.env.LEAN_TELEGRAM_FRAGILITY === '1';
-                if (!sendFragilityAlerts) {
-                    if (fragility?.crossedUp || fragility?.core3CrossedUp) {
-                        logger.info('📭 Fragility crossing not sent to Telegram (dashboard only) — set LEAN_TELEGRAM_FRAGILITY=1 to enable');
-                    }
-                } else if (fragility?.crossedUp) {
-                    try {
-                        await sendTelegramMessage(formatFragilityAlert(fragility));
-                        logger.info('⚠️ Fragility crossing alert sent to Telegram');
-                    } catch (fragErr) {
-                        logger.warn('Fragility alert send failed (non-fatal): ' + (fragErr as Error).message);
-                    }
-                } else if (fragility?.core3CrossedUp && fragility.watchAlertable) {
-                    try {
-                        await sendTelegramMessage(formatFragilityWatchAlert(fragility));
-                        logger.info(`🟡 Fragility Watch (${fragility.watchTrigger}) alert sent to Telegram`);
-                    } catch (fragErr) {
-                        logger.warn('Fragility watch alert send failed (non-fatal): ' + (fragErr as Error).message);
-                    }
-                }
-            }
-        } catch (err) {
-            // computePurpleFragility CAN throw (unlike the two ingests, which
-            // swallow their own errors), and it runs after the report has gone
-            // out — so it must never take the scan down with it.
-            logger.error(
-                `🟣 Fragility compute/ingest failed (scan unaffected): ${err instanceof Error ? err.message : String(err)}`
             );
         }
 

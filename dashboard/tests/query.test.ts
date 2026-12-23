@@ -93,33 +93,6 @@ describe('buildRsSummaryQuery', () => {
   });
 });
 
-describe('buildFragilityQuery', () => {
-  // Imported lazily to keep the existing import block untouched.
-  const { buildFragilityQuery } = require('../src/query.js');
-
-  it('defaults to the NEWEST 250 rows, returned ascending for the chart', () => {
-    const q = buildFragilityQuery({});
-    expect(q.sql).toMatch(/FROM fragility_daily WHERE score IS NOT NULL/);
-    // Inner query grabs the most recent rows (DESC LIMIT), outer re-sorts ASC
-    // so the chart both stays current and still plots left-to-right.
-    expect(q.sql).toMatch(/ORDER BY scan_date DESC LIMIT \?/);
-    expect(q.sql).toMatch(/ORDER BY scan_date ASC$/);
-    expect(q.params).toEqual([250]);
-  });
-
-  it('selects the score, core3, climax, capitulation score, six z components, index, drawdown and canary', () => {
-    const q = buildFragilityQuery({});
-    for (const col of ['score', 'core3', 'climax', 'capitulation', 'wick10_z', 'pct_above50_z', 'dist20_z', 'ext50_z', 'corr20_z', 'disp10_z', 'index_value', 'drawdown_pct', 'canary_count']) {
-      expect(q.sql).toContain(col);
-    }
-  });
-
-  it('applies from-date filter and custom limit', () => {
-    const q = buildFragilityQuery({ from: '2026-01-01', limit: 60 });
-    expect(q.sql).toMatch(/AND scan_date >= \?/);
-    expect(q.params).toEqual(['2026-01-01', 60]);
-  });
-});
 
 describe('ticker history queries', () => {
   it('selects one ticker across every date, newest first', () => {

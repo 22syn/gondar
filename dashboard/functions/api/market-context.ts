@@ -6,7 +6,7 @@
 //
 // Read-only and parameterless: there is no user input to inject with. The table
 // may not exist until the first ingest, so any error degrades to an empty
-// series and the panel simply stays hidden — same contract as /api/fragility.
+// series and the panel simply stays hidden.
 import { buildMarketContextQuery } from '../../src/query.js';
 import { enrichMarketContext, type MarketContextRow } from '../../src/marketContext.js';
 

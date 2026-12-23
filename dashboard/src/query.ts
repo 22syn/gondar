@@ -254,37 +254,6 @@ export function buildSummaryQuery(_p: SignalParams): Query {
   };
 }
 
-/**
- * Fragility time series written daily by the Smart pipeline into its OWN
- * table (fragility_daily) — a per-day scalar series, not per-ticker rows, so
- * it never goes through mergeSetup. The table may not exist until the first
- * Smart ingest runs: callers must treat a query error as "no rows".
- */
-export interface FragilityParams { from?: string; limit?: number; }
-
-export function buildFragilityQuery(p: FragilityParams = {}): Query {
-  const SEL =
-    'SELECT scan_date,score,core3,climax,capitulation,wick10_z,pct_above50_z,dist20_z,ext50_z,corr20_z,disp10_z,' +
-    'index_value,drawdown_pct,canary_count FROM fragility_daily WHERE score IS NOT NULL';
-  const limit = p.limit ?? 250;
-  if (p.from) {
-    return {
-      sql: `${SEL} AND scan_date >= ? ORDER BY scan_date ASC LIMIT ?`,
-      params: [p.from, limit],
-    };
-  }
-  // Newest `limit` rows, returned oldest→newest so the chart still plots
-  // left-to-right. The inner query takes the most RECENT rows (DESC LIMIT);
-  // the outer query re-sorts ascending. A plain `ORDER BY scan_date ASC LIMIT`
-  // pinned the chart to the OLDEST rows and it stopped advancing as the table
-  // grew — the ingest appends one row per trading day but never prunes, so the
-  // window kept sliding further into the past every day.
-  return {
-    sql: `SELECT * FROM (${SEL} ORDER BY scan_date DESC LIMIT ?) ORDER BY scan_date ASC`,
-    params: [limit],
-  };
-}
-
 /* ─── Market Context (2026-08-22) ─────────────────────────────────────────── */
 
 export interface MarketContextParams { limit?: number; from?: string; }
@@ -292,10 +261,10 @@ export interface MarketContextParams { limit?: number; from?: string; }
 /**
  * The market_context series, oldest→newest so the chart plots left to right.
  *
- * Same inner-DESC / outer-ASC shape as buildFragilityQuery, and for the same
+ * Same inner-DESC / outer-ASC shape as a plain series query, for the same
  * reason: a plain `ORDER BY scan_date ASC LIMIT` pins the window to the OLDEST
  * rows, so the chart stops advancing as the table grows. That bug shipped once
- * already on the fragility panel — do not "simplify" this.
+ * before — do not "simplify" this.
  */
 export function buildMarketContextQuery(p: MarketContextParams = {}): Query {
   const SEL = 'SELECT scan_date,spx_close,spx_dist_sma150,spx_dist_sma200,rsp_close,rsp_slope21,vix,'

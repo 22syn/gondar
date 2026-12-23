@@ -141,15 +141,6 @@
         <p class="chart-title">התפלגות ציונים</p>
         <canvas id="dist-chart" height="130" aria-label="היסטוגרמת ציונים" role="img"></canvas>
       </div>
-      <div class="chart-wrap chart-wrap--fragility" id="fragility-wrap" hidden>
-        <div class="chart-title-row">
-          <p class="chart-title"><span class="material-symbols-outlined" aria-hidden="true">speed</span>Purple Fragility <span class="chart-subtitle">אופוריה (סף 1.0) + מיצוי — תיאורי בלבד · <span class="mk mk--alert" aria-hidden="true"></span>חציית Alert · <span class="mk mk--watch" aria-hidden="true"></span>חציית Watch (core3, נשלחת בטלגרם) · <span class="mk mk--climax" aria-hidden="true"></span>climax בלבד (תיאורי, ללא הודעה) · ראו "איך זה עובד"</span></p>
-          <button class="btn-expand" id="btn-expand-fragility" aria-label="הגדל גרף" title="הגדל גרף"><span class="material-symbols-outlined" aria-hidden="true">open_in_full</span></button>
-        </div>
-        <div class="chart-box">
-          <canvas id="fragility-chart" aria-label="גרף ציון שבירות ומיצוי" role="img"></canvas>
-        </div>
-      </div>
       <!-- Market Context (2026-08-22). Six market-wide gauges, DISPLAY ONLY —
            nothing here gates or ranks a signal. Deliberately a wrapping grid
            rather than a table: a table of ten numbers needs horizontal scroll
@@ -426,7 +417,7 @@
 
       <header class="explainer-hero">
         <h1 class="explainer-title">איך Gondar עובד?</h1>
- <p class="explainer-subtitle">מקור הדאטה, הלוגיקה מאחורי כל סיגנל, שכבות ה-Setup, עמודת ה-RS, הציון, ומדדי ה-Purple Fragility וה-Capitulation — הכל כאן. מחזור החיים של רשימות ה-TradingView מתועד בלשונית Watchlist. עודכן 2026-10-06.</p>
+ <p class="explainer-subtitle">מקור הדאטה, הלוגיקה מאחורי כל סיגנל, שכבות ה-Setup, עמודת ה-RS, הציון, — הכל כאן. מחזור החיים של רשימות ה-TradingView מתועד בלשונית Watchlist. עודכן 2026-10-06.</p>
       </header>
 
       <!-- Open items — deliberately first: these are the things that need a human
@@ -436,72 +427,6 @@
         <p class="explainer-prose">
           דברים שנשארו במכוון פתוחים — לא באגים, אלא החלטות שדורשות עוד דאטה או עוד זמן.
           מה שיש לו בדיקה אוטומטית מסומן; השאר תלוי בך. עודכן 2026-08-25.
-        </p>
-
-        <div class="explainer-score-grid">
-          <div class="explainer-score-item explainer-score-item--neg">
-            <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>כיול מחדש של Fragility</span>
-            <span class="explainer-score-detail">
-              המחקר מ-2026-07-27 נשען על <strong>2 אירועים בלבד</strong> (אוקטובר–נובמבר 2025,
-              מאי–יוני 2026). צריך עוד <strong>2–3 אירועים בלתי-תלויים</strong> — לא עוד התרעות:
-              10 ההתרעות הקיימות מתקבצות לשני אירועים.
-              <br><em>יש בדיקה אוטומטית ב-1 לכל חודש שסופרת אירועים חדשים ב-D1 ותודיע כשיגיע הזמן.</em>
-            </span>
-          </div>
-
-          <div class="explainer-score-item">
-            <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">radio_button_unchecked</span>אימות חי של climax</span>
-            <span class="explainer-score-detail">
-              <strong>חצי אומת:</strong> ב-2026-08-13 היה קרוס 🟡 Watch חי ראשון מאז הכיול —
-              core3 חצה ל-1.11, ההודעה נשלחה בטלגרם וסימנה את climax כ"תיאורי בלבד".
-              הזרוע הממוסרת מחוברת נכון. מה שעוד לא נראה חי: חצייה של
-              <strong>climax בלבד</strong> (climax תקוע סביב ‎-0.69‎, הסף 1.5). כשתקרה מצופה:
-              עיגול אפור חלול בגרף ו<strong>בלי הודעה בטלגרם</strong>. אם תגיע הודעה — משהו לא מחובר נכון.
-            </span>
-          </div>
-
-          <div class="explainer-score-item">
-            <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span>הכלל הכפול — נסגר 2026-08-25</span>
-            <span class="explainer-score-detail">
-              כלל ה-Alert/Watch חי עכשיו במקור אחד: <code>src/shared/fragilityRule.ts</code>,
-              זהה בשני הענפים ונאכף ע"י שומר ה-drift (<code>config/shared-files.txt</code>).
-              המנוע מייבא אותו, ה-API מחשב ממנו <code>tier</code>/<code>cross</code> לכל שורה,
-              ו-<code>app.js</code> רק מצייר — לא מחשב את הכלל בעצמו יותר.
-            </span>
-          </div>
-
-          <div class="explainer-score-item">
-            <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>שיעורי הבסיס אינם קבועים</span>
-            <span class="explainer-score-detail">
-              המספרים ‎21%‎ / ‎31%‎ / ‎41%‎ נמדדו בחלון תנודתי במיוחד (הסל ירד ‎21.9%‎ מהשיא בסופו).
-              בשנה רגועה הם ייראו אחרת. <strong>לחשב מחדש בכל כיול — לא להתייחס אליהם כקבועים.</strong>
-            </span>
-          </div>
-
-          <div class="explainer-score-item">
-            <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">science</span>QQQ כקו ייחוס — לבדיקה חוזרת</span>
-            <span class="explainer-score-detail">
-              QQQ נבחר כי הוא הצמוד ביותר לסל (‎r=0.821‎) והחזק ביותר בסף המשמעותי.
-              הפער מול ‎^IXIC‎ קטן ומתהפך לפי הסף — <strong>לא להחליף אלא אם כיול עתידי
-              יראה פער יציב</strong>. הוחלט מפורשות לא להחליף ב-2026-07-27.
-            </span>
-          </div>
-
-          <div class="explainer-score-item">
-            <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">lock</span>מה לא נוגעים בו</span>
-            <span class="explainer-score-detail">
-              <code>FRAGILITY_THRESHOLD = 1.0</code> — הטווח ‎0.9–1.2‎ נותן ‎3–4x‎ ב-‎p&lt;0.01‎,
-              כלומר רמה יציבה ולא מקרית. הסף ‎1.1‎ נראה טוב יותר אבל על ‎8‎ אירועים מול ‎10‎ —
- זו התאמת-יתר לשני אירועים. גם כלל ה- Alert והרכב הסל נעולים.
-            </span>
-          </div>
-        </div>
-
-        <p class="explainer-prose">
-          <strong>המכשיר שצובר את הדאטה:</strong> יומן ה-OOS הקפוא (<code>oosLog.ts</code>) רושם כל יום
-          שורה בלתי-ניתנת-לשינוי. הוא הבסיס לכיול הבא — עדיף לתת לו לצבור מאשר להוסיף
-          עוד שכבות על סיגנל שעדיין לא אומת מספיק.
-          המחקר המלא והקוד לשחזור: <code>docs/research/fragility-calibration/</code> בענף <code>main</code>.
         </p>
 
         <!-- Second block: operational/infra open items from the two-radar review
@@ -533,12 +458,7 @@
                 <td>המנגנון פעיל מ-2026-07-27, אבל מאז אף מנייה לא נשברה — מסלול ההסרה עדיין לא הופעל בפרודקשן, רק בבדיקה מקומית.</td>
  <td>בדוח הבריאות היומי בטלגרם: כשתופיע מנייה תחת " נשברו", לוודא שירדה מהרשימה בסנכרון של אותו יום.</td>
               </tr>
-              <tr>
-                <td><strong>יומן ה-OOS עדיין צעיר</strong></td>
-                <td>הרשומה הקפואה התחילה ב-2026-07-19. עד שיצטברו מספיק ימים, הדיוק "החי" לא אומר הרבה — הכיול ההיסטורי הוא המספר המאומת היחיד.</td>
-                <td><code>results/oos_log.csv</code> — לספור שורות מאז OOS_START לפני שמסיקים מהן משהו.</td>
-              </tr>
-              <tr>
+            <tr>
                 <td><strong>שומר ה-drift רץ רק מצד main</strong></td>
                 <td>הבדיקה שמוודאת ש-16 הקבצים המשותפים זהים בין הענפים לא מופעלת ב-push ל-<code>stable</code> — הקובץ קיים רק ב-main.</td>
                 <td>הכיסוי עקיף: ל-main נכנס commit כמעט כל יום וכל אחד בודק מחדש את שני הענפים. אם main ישקוט לאורך זמן — לשקול להעתיק את ה-workflow.</td>
@@ -551,11 +471,6 @@
                   aiCommentary על התראות graduation (דורש <code>ANTHROPIC_API_KEY</code> + עלות).</td>
                 <td><code>docs/plans/svr-improvement-2026-05.md</code> (ענף <code>main</code>) — בלוק הסגירה
                   בראש הקובץ מפרט הכל.</td>
-              </tr>
-              <tr>
-                <td><strong>סל 10 המניות — review שנתי</strong></td>
-                <td>ההרכב נעול. ה-review הבא ב-2027, וברירת המחדל שלו "לא נוגעים" — כל שינוי מאפס את הרשומה החיה.</td>
- <td>סעיף <a href="#ex-basket"> סל 10 המניות</a> — הטריגרים והפרוטוקול המלא.</td>
               </tr>
             </tbody>
           </table>
@@ -738,7 +653,7 @@
           יושב בקצה העליון — RS ≥ 95 ניצח את הרשימה ב-97% מחודשי הכניסה ב-126 יום קדימה,
           בעוד RS ‏80–89 כמעט שטוח ו-90–94 חלש בהרבה. אותו כיוון נשמר בתוך שורות הסיגנל של הדשבורד.
           <strong>זה לא איתות כניסה בפני עצמו:</strong> ביוני 2026 זו הייתה השכבה שנפגעה הכי חזק (בערך
-          −15 נקודות אחוז מול הרשימה ב-21 יום), ולכן קודם מסתכלים על Fragility. המדגם הוא משטר מומנטום
+          −15 נקודות אחוז מול הרשימה ב-21 יום). המדגם הוא משטר מומנטום
           אחד, והרשימה עצמה מוטית (נכנסו אליה מניות אחרי שעלו) — הכיוון חזק, הגודל מנופח.
         </p>
         <p class="explainer-prose explainer-prose--note">
@@ -752,8 +667,7 @@
       <section class="explainer-section" aria-labelledby="ex-which">
         <h2 class="explainer-h2" id="ex-which"><span class="material-symbols-outlined" aria-hidden="true">compare_arrows</span>Score או RS — במה להסתכל?</h2>
         <p class="explainer-prose">
-          <strong>התשובה הקצרה: RS, לא Score</strong> — אבל רק כדי לדרג <em>בתוך</em> שכבת סיגנל,
-          ורק כשמד ה-Fragility רגוע. אף אחד מהשניים אינו טריגר קנייה בפני עצמו.
+          <strong>התשובה הקצרה: RS, לא Score</strong> — אבל רק כדי לדרג <em>בתוך</em> שכבת סיגנל. אף אחד מהשניים אינו טריגר קנייה בפני עצמו.
         </p>
 
         <h3 class="explainer-h3">מה אומר המחקר ההיסטורי (שנתיים, 10,736 אפיזודות)</h3>
@@ -809,13 +723,10 @@
         <h3 class="explainer-h3">למה זה קרה — וזו הנקודה החשובה</h3>
         <p class="explainer-prose">
           זו לא הוכחה ש-RS "לא עובד". זה בדיוק <strong>מפולת מומנטום</strong>: RS מדרג את מובילי
-          המומנטום, ובהתפרקות מומנטום הם בהגדרה נופלים הכי חזק. והראיה החותכת:
-          <strong>מד ה-Fragility היה מעל הסף ‎1.0‎ בכל אחד משמונת ימי המדגם</strong>, ושלח
-          התרעות Alert אמיתיות ב-06-12, 06-15, 06-18 ו-06-22 — בדיוק לפני הנפילה שנמדדה כאן.
+          המומנטום, ובהתפרקות מומנטום הם בהגדרה נופלים הכי חזק.
         </p>
         <p class="explainer-prose explainer-prose--note">
-          <strong>כלל העבודה שנגזר מזה:</strong> קודם מסתכלים על ה-<strong>Fragility</strong>
-          (איזה משטר שוק), אחר כך על <strong>שכבת הסיגנל</strong> (מה הארכיטיפ), ורק אז על
+          <strong>כלל העבודה שנגזר מזה:</strong> קודם מסתכלים על <strong>שכבת הסיגנל</strong> (מה הארכיטיפ), ורק אז על
           <strong>RS</strong> כדי לדרג בתוך השכבה. ה-Score נשאר שימושי כמיון ברירת-מחדל של
           הטבלה, אבל הוא <em>לא</em> העמודה שמפרידה בין מנצח למפסיד — לא בשנתיים ההיסטוריות
           ולא בדאטה החי.
@@ -883,122 +794,11 @@
         </div>
       </section>
 
-      <!-- Purple Fragility -->
-      <section class="explainer-section" aria-labelledby="ex-fragility">
-        <h2 class="explainer-h2" id="ex-fragility"><span class="material-symbols-outlined" aria-hidden="true">speed</span>Purple Fragility — מד האופוריה</h2>
-        <p class="explainer-prose">
-          מדד ברמת <strong>השוק</strong> (לא ברמת מנייה): ציון שבירוּת יומי על סל קבוע של
-          <strong>10 מניות שבבים/AI</strong> (SMTC, AMKR, CRDO, IFX, MRVL, MU, ONTO, SEDG, SNDK, TSM) —
-          הקבוצה שמובילה את הראלי, ולכן משמשת חיישן מוקדם. ההרכב <strong>נעול</strong> —
- למה, ומה יגרום לו בכל זאת להשתנות, בסעיף <a href="#ex-basket"> סל 10 המניות</a> למטה.
-          הרעיון: נפילות גדולות לא מגיעות משום מקום —
-          קודם מופיע פרופיל של <strong>אופוריה</strong>: כולם בפנים, נדחפים בכוח, ומישהו גדול מוכר לתוך החוזק.
-        </p>
-        <p class="explainer-prose">
-          הציון הוא ממוצע של <strong>6 רכיבים</strong>, כל אחד מנורמל כ-Z מול ההיסטוריה של עצמו
-          (חלון מתרחב, בלי הצצה קדימה):
-        </p>
-        <div class="explainer-score-grid">
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">wick10 — פתילים עליונים</span>
-            <span class="explainer-score-detail">מכירה לתוך כוח: נגיעה בשיא יומי וסגירה הרחק מתחתיו, ממוצע 10 מניות × 10 ימים</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">‎%&gt;MA50 — רוחב אופורי</span>
-            <span class="explainer-score-detail">כמה מהסל מעל ממוצע 50 יום. 100% = כולם כבר בפנים, אין קונה שולי</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">dist20 — ימי חלוקה</span>
-            <span class="explainer-score-detail">ימי ירידה על מחזור מעל הממוצע ב-20 יום — מכירה מוסדית שקטה (או'ניל)</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">ext50 — מתיחת יתר</span>
-            <span class="explainer-score-detail">מרחק ממוצע מעל MA50 — גומייה שנמתחה רחוק מדי חוזרת בכוח</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">corr20 — מתאם</span>
-            <span class="explainer-score-detail">ממוצע 45 המתאמים הזוגיים ב-20 יום. כולם זזים יחד = פוזיציה אחת גדולה</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">disp10 — פיזור רוחבי</span>
-            <span class="explainer-score-detail">סטיית תקן בין תשואות ה-10 באותו יום — תנועות גדולות ומסונכרנות = סביבה שבירה</span>
-          </div>
-        </div>
-        <p class="explainer-prose">
-          <strong>Model v2 (2026-07-22):</strong> נוסף רכיב שביעי, <strong>climax</strong> —
-          Z של מחזור 60 יום לכל מניה, נספר <em>רק</em> כשהיא בתוך 5% מהשיא שלה ב-20 הימים
-          האחרונים ("מחזור מנבא רק בהקשר"). לצדו נגזר <strong>core3</strong> — ממוצע ה-Z של
-          wick10+dist20+disp10 בלבד, שכבת "Watch" רכה יותר. שני הרכיבים האלה לא מצוירים כקווים
-          נפרדים בגרף (כדי לא לעמוס) — אבל מוצגים בכל <strong>tooltip</strong> לצד הציון הראשי.
-        </p>
-        <p class="explainer-prose">
-          <strong>איך קוראים את הגרף:</strong> ציון סביב 0 = התנהגות רגילה. הקו האדום המקווקו
-          על <strong>1.0</strong> הוא <em>ייחוס בלבד</em> — הכלל האמיתי שרץ במנוע מורכב יותר:
-        </p>
-        <div class="explainer-score-grid">
-          <div class="explainer-score-item explainer-score-item--neg">
-            <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">error</span>Alert</span>
-            <span class="explainer-score-detail">mean6 ≥ 1.0 <strong>וגם</strong> הסל קרוב לשיא הרץ שלו (indexNearHigh) — לא מספיק לחצות 1.0 לבד</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--neg">
-            <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">warning</span>Watch</span>
-            <span class="explainer-score-detail">core3 ≥ 1.0 — הזרוע היחידה ששולחת הודעה בטלגרם (דיוק 81%)</span>
-          </div>
-          <div class="explainer-score-item">
-            <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">radio_button_unchecked</span>climax בלבד</span>
-            <span class="explainer-score-detail">climax ≥ 1.5 וגם קרוב לשיא — מסומן בגרף בעיגול אפור חלול, <strong>בלי הודעה</strong> (דיוק 33%)</span>
-          </div>
-        </div>
-        <p class="explainer-prose">
-          <strong>הכיול (בדיקת יציבות Split-Half, 2023-24 מול 2025-26 — לא In-Sample על שנה
-          אחת):</strong> חוק ה-Watch המשולב תפס <strong>94%/92% מהשיאים</strong> (סף >7%/≥10%)
-          בדיוק <strong>~39%</strong> — יציב בשתי התקופות בנפרד. ה-tooltip מציג לכל יום גם את
-          ה-drawdown של הסל ואת <strong>ספירת הקנריות</strong> — כמה מניות כבר עשו את השיא שלהן
-          לפני יותר מ-10 ימים בזמן שהמדד עוד ליד שיא (ביוני 2026: SEDG, IFX ו-MRVL נשברו
-          שבועיים-שלושה לפני כולם).
-        </p>
-        <p class="explainer-prose">
-          <strong>עדכון 2026-07-27 — פירוק שתי הזרועות של ה-Watch.</strong> ה-94% לכידה למעלה
-          נכון, אבל הוא מדד <em>לכידה</em>, לא <em>דיוק</em>. פירוק על 252 ימי המסחר שב-D1
-          (2025-07-16 עד 2026-07-23), מול שיאי הסל עצמו בירידה של ‎7%‎ ומעלה:
-        </p>
-        <ul class="explainer-card-list">
-          <li><strong>core3</strong> — דיוק <strong>81%</strong>, מול שיעור בסיס של ‎31%‎. זו הזרוע שעובדת.</li>
-          <li><strong>climax בלבד</strong> — דיוק <strong>33%</strong>, כלומר <em>מתחת</em> לשיעור הבסיס: 15 התרעות, 5 מהן לפני שיא אמיתי.</li>
-          <li>יחד: לכידה ‎11/11‎ מהשיאים בדיוק ‎58%‎ (31 התרעות). בלי climax: לכידה ‎7/11‎ בדיוק ‎81%‎ (16 התרעות).</li>
-        </ul>
-        <p class="explainer-prose">
-          לכן climax נשאר <strong>בגרף</strong> — הוא באמת מוסיף לכידה, וסימון מיותר בגרף שממילא
-          מסתכלים עליו לא עולה כלום — אבל <strong>יצא מנתיב ההודעות</strong>: הודעה שקוטעת אותך
-          כשאין מה לראות שוחקת אמון. הרכיב ממשיך להיחשב, להישמר ב-D1 ולהופיע ב-tooltip.
-        </p>
-        <p class="explainer-prose">
-          <strong>ולמה QQQ כקו הייחוס:</strong> מכל המדדים שנבדקו (QQQ, ‎^IXIC‎, SPY, ‎^GSPC‎, IWM)
-          QQQ הוא הצמוד ביותר לסל עצמו (מתאם תשואות יומיות ‎0.821‎) וגם בעל התוצאה החזקה ביותר
-          מול ה-Alert: ‎7/10‎ מההתרעות לוו בירידה של ‎5%‎ ומעלה ב-QQQ תוך 20 ימי מסחר —
-          מול <strong>שיעור בסיס של 21%</strong> ליום אקראי, פי ‎3.4‎ (מבחן הרשאה ‎p=0.008‎).
-          <strong>שימו לב לשיעור הבסיס</strong>: בלעדיו המספר ‎7/10‎ נשמע חזק בהרבה משהוא.
-          בסף רופף יותר (‎3%‎ תוך 20 יום) שיעור הבסיס מזנק ל-‎41%‎ — כמעט הטלת מטבע, ולכן
-          אין להסיק ממנו. הבסיס הזה נמדד בתקופה תנודתית במיוחד ואינו קבוע.
-        </p>
-        <p class="explainer-prose">
-          <strong>מגבלות:</strong> 10 ההתרעות מתקבצות לשני אירועים בלבד (אוקטובר–נובמבר 2025,
-          מאי–יוני 2026), כך שמדובר בשני משטרי שוק ולא בעשרה מדגמים בלתי-תלויים. נבדקו כ-20
-          צירופים של מדד/סף בלי תיקון להשוואות מרובות. 252 ימים הם תת-קבוצה של תקופת הכיול
-          המקורית. המחקר המלא, כולל הקוד לשחזור: <code>docs/research/fragility-calibration/</code>.
-        </p>
-        <p class="explainer-prose">
-          <strong>מה זה לא:</strong> תצוגה בלבד — הציון לא חוסם ולא משנה שום סיגנל ברדאר.
-          מחזור גבוה לבדו, אגב, לא מספיק — הוא מנבא רק בהקשר (קרוב לשיא), ולכן ימי חלוקה
-          וה-climax החדש בפנים, אבל Volume גולמי נשאר בחוץ.
-        </p>
-      </section>
-
-      <!-- Williams %R — market-timing gauge (SPY + QQQ weekly), separate from the basket-level Fragility score above -->
+      <!-- Williams %R — market-timing gauge (SPY + QQQ weekly), -->
       <section class="explainer-section" aria-labelledby="ex-williamsr">
         <h2 class="explainer-h2" id="ex-williamsr"><span class="material-symbols-outlined" aria-hidden="true">trending_down</span>Williams %R — מד תזמון-שוק (SPY + QQQ שבועי)</h2>
         <p class="explainer-prose">
-          מדד ברמת <strong>השוק הרחב</strong> (לא ברמת מנייה, ולא קשור לסל ה-Fragility למעלה) —
+          מדד ברמת <strong>השוק הרחב</strong> (לא ברמת מנייה) —
           שכפול של אינדיקטור ששימש ב-<a href="https://x.com/TheRonnieVShow/status/2083202402186911864" target="_blank" rel="noopener">ציוץ של RonnieV</a>
           לזיהוי "פאניקה קיצונית" בשוק לפני שלושה תיקונים (Tariffgeddon 2025, Iran 2026,
           QQQ 2026). האינדיקטור: <strong>Williams %R</strong> (לארי ויליאמס, 1973) —
@@ -1046,7 +846,7 @@
         <p class="explainer-prose">
           <strong>מגבלות:</strong> 44 מקרים על פני 20 שנה אינם עצמאיים לגמרי — הם מתקבצים
           סביב אירועי שוק בודדים (2008, 2020, 2022 וכו'), לא 44 מדגמים אקראיים. לא נבדקו
-          תקופות/ספים חלופיים לעומק (בניגוד למחקר ה-Fragility למעלה). זה כלי לכיוון
+          תקופות/ספים חלופיים לעומק. זה כלי לכיוון
           המחשבה, לא נוסחת קנייה.
         </p>
         <p class="explainer-prose">
@@ -1059,201 +859,10 @@
           גרף היסטורי ולבדוק אותו אחורה — שלושה דברים שצילום מסך שבועי לא נותן.
         </p>
         <p class="explainer-prose">
-          <strong>מה זה לא:</strong> לא סף ולא אלרט שרץ במנוע — תצוגה בלבד, בדיוק כמו
-          ה-Fragility למעלה. <strong>הקריאה העיקרית היא ברמת השוק</strong> (SPY ו-QQQ),
+          <strong>מה זה לא:</strong> לא סף ולא אלרט שרץ במנוע — תצוגה בלבד. <strong>הקריאה העיקרית היא ברמת השוק</strong> (SPY ו-QQQ),
           כי זה הרעיון המקורי של RonnieV. מ-2026-08 יש גם עמודת <code>W%R</code> בטבלה
           לכל טיקר — היא נוסחה בחינם מסדרת ה-OHLC שהסורק כבר מושך, והיא הקשר נוסף
           לשורה בודדת, לא סיגנל בפני עצמה ולא משהו שנבדק אחורה.
-        </p>
-      </section>
-
-      <!-- The basket: why it's locked and when it would change -->
-      <section class="explainer-section" aria-labelledby="ex-basket">
-        <h2 class="explainer-h2" id="ex-basket"><span class="material-symbols-outlined" aria-hidden="true">shopping_basket</span>סל 10 המניות — למה הוא נעול, ומתי בכל זאת נחליף</h2>
-        <p class="explainer-prose">
-          הסל מוגדר בקובץ <code>config/purple-list.json</code> (גרסה 3, עודכן 2026-07-22), ואותן
-          10 מניות משרתות גם את ה-<strong>Fragility</strong> וגם את ה-<strong>Capitulation</strong>.
-          <strong>ההרכב נעול</strong> בהחלטה מ-2026-07-20 — וזו לא עצלות, זה תנאי לכך שהמספרים
-          יהיו שווים משהו.
-        </p>
-
-        <h3 class="explainer-h3"><span class="material-symbols-outlined" aria-hidden="true">lock</span>למה נעול</h3>
-        <p class="explainer-prose">
-          כל רכיב מנורמל כ-Z מול ההיסטוריה של <strong>הסל עצמו</strong> מ-2022 (חלון מתרחב).
-          החלפת מנייה אחת כותבת מחדש את כל ההיסטוריה של המדד — גם הציון של יוני 2026 משתנה
-          רטרואקטיבית. שני דברים נשברים באותו רגע:
-        </p>
-        <div class="explainer-score-grid">
-          <div class="explainer-score-item explainer-score-item--neg">
-            <span class="explainer-score-label">הכיול</span>
-            <span class="explainer-score-detail">‎94%/92%‎ לכידה בדיוק ~39%, מבדיקת Split-Half — נמדד על <em>ההרכב הזה</em>. סל אחר = מספרים אחרים, שעוד לא נמדדו.</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--neg">
-            <span class="explainer-score-label">יומן ה-OOS</span>
-            <span class="explainer-score-detail"><code>results/oos_log.csv</code> — שורה אחת <strong>קפואה</strong> ליום מאז 2026-07-19, מה שהמדד אמר בזמן אמת. הרשומה החיה הזאת שווה משהו רק כל עוד גם הכלל וגם הסל לא זזו.</span>
-          </div>
-        </div>
-
-        <h3 class="explainer-h3"><span class="material-symbols-outlined" aria-hidden="true">build</span>מה כן השתנה — בלי לגעת בהרכב</h3>
-        <p class="explainer-prose">
-          ה-<code>changeLog</code> בקובץ מבדיל בין שני סוגי שינוי. <strong>תיקוני מקור-נתונים</strong>:
-          IFX עברה מה-ADR הדליל IFNNY ללisting המקורי IFX.DE ‏(2026-07-20, ~פי-7 מחזור), ו-SNDK
-          קיבלה את היסטוריית WDC מלפני הספין-אוף במקום סדרה שמתחילה בפברואר 2025.
-          <strong>שינויי מודל</strong>: v2 הוסיף את רכיב ה-climax ואת הכלל הדו-שכבתי.
-          באף אחד מהם ההרכב לא השתנה — אותן 10 מניות מהיום הראשון.
-        </p>
-
-        <h3 class="explainer-h3"><span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>מתי בכל זאת מחליפים</h3>
-        <p class="explainer-prose">
-          לא לפי לוח זמנים אלא לפי טריגר. שלושה מצבים מצדיקים לפתוח את השאלה:
-        </p>
-        <div class="explainer-score-grid">
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">1 · אירוע מבני על מנייה</span>
-            <span class="explainer-score-detail">מיזוג, מחיקה מהמסחר, או פיצול שקוטע את הסדרה. הפתרון המועדף הוא <em>לחבר היסטוריה</em> (כמו <code>predecessorYahoo</code> ב-SNDK), לא להחליף חבר.</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">2 · הסל הפסיק להיות ההנהגה</span>
-            <span class="explainer-score-detail">הרעיון כולו הוא שהקבוצה שמובילה את הראלי היא החיישן המוקדם. אם הראלי עבר לסקטור אחר והסל כבר לא מקדים את השוק — בשיאים ובשברים — הוא מדווח על מסיבה שנגמרה.</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">3 · Review תקופתי</span>
-            <span class="explainer-score-detail">פעם בשנה שואלים במפורש "האם אלה עדיין העשר?" — כשאלה, לא כשינוי אוטומטי. ברירת המחדל של ה-review היא "לא נוגעים".</span>
-          </div>
-        </div>
-        <p class="explainer-prose explainer-prose--note">
-          <strong>ומה שלא עושים:</strong> לא מחליפים חבר כי "המנייה לא עובדת" או כי משהו אחר חם
-          החודש. סל שנבחר מחדש לפי מי שמוביל <em>היום</em> הוא curve-fitting טהור — בדיעבד הוא
-          תמיד ייראה מנבא, ובזמן אמת הוא לא יהיה.
-        </p>
-
-        <h3 class="explainer-h3"><span class="material-symbols-outlined" aria-hidden="true">assignment</span>הפרוטוקול להחלפה</h3>
-        <p class="explainer-prose">כשבכל זאת מחליטים להחליף — ארבעת השלבים האלה הם חבילה אחת:</p>
-        <div class="explainer-score-grid">
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">1 · גרסה חדשה בקובץ</span>
-            <span class="explainer-score-detail">עדכון <code>purple-list.json</code> + שורת <code>changeLog</code> עם התאריך, מה השתנה, והנימוק.</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">2 · כיול מחדש</span>
-            <span class="explainer-score-detail">Split-Half על שתי תקופות עצמאיות עם הסל החדש. אם הדיוק צונח — הספים חוזרים לדיון לפני שהסל נכנס לתוקף.</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">3 · אתחול שעון ה-OOS</span>
-            <span class="explainer-score-detail"><code>OOS_START</code> חדש. השורות הישנות נשמרות ומסומנות כשייכות לסל הקודם — לא נמחקות, ולא מתערבבות עם החדשות.</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">4 · תקופת המתנה</span>
-            <span class="explainer-score-detail">עד שהיומן החדש צובר מספיק ימים, המדד נקרא כ<strong>תיאורי בלבד</strong> — בלי להתייחס לחציות כהתרעה מאומתת.</span>
-          </div>
-        </div>
-        <p class="explainer-prose explainer-prose--note">
-          <strong>שורה תחתונה:</strong> השאלה "האם אלה עדיין 10 המניות הנכונות?" לגיטימית ונשאלת
-          מדי פעם — אבל כל "לא" עולה באיפוס של הרשומה החיה היחידה שיש לנו. זו העלות שצריך לשקול
-          מול התועלת, ולא החלטה טכנית.
-          <br>המדיניות הזאת נוסחה ותועדה כאן ב-2026-07-26; היא מקבעת בכתב את מה שנגזר מהתכנון
-          הקיים (הרכב נעול + יומן OOS קפוא).
-        </p>
-      </section>
-
-      <!-- Purple Capitulation -->
-      <section class="explainer-section" aria-labelledby="ex-capitulation">
-        <h2 class="explainer-h2" id="ex-capitulation"><span class="material-symbols-outlined" aria-hidden="true">waves</span>Capitulation Score — מד המיצוי</h2>
-        <p class="explainer-prose">
-          השאלה ההפוכה מה-Fragility: לא <em>"האם השוק בשל לנפילה?"</em> אלא
-          <strong>"האם הנפילה כבר מוצתה — האם המוכרים נגמרו?"</strong> מחושב על אותו סל 10 המניות,
-          באותה שיטת Z מתרחבת (בלי הצצה קדימה). ממוצע של <strong>4 רכיבים</strong>:
-        </p>
-        <div class="explainer-score-grid">
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">depth — עומק הנפילה</span>
-            <span class="explainer-score-detail">כמה רחוק הסל מהשיא הרץ שלו — תנאי הכרחי אך לא מספיק</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">panic-volume — מחזור פאניקה</span>
-            <span class="explainer-score-detail">שיא מחזור-Z של 60 יום בימי ירידה של מעל 1% — מחפש את "יום הכניעה"</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">washout — רוחב שרוף</span>
-            <span class="explainer-score-detail">כמה מהסל מתחת לממוצע 20 יום שלו — כמעט אף אחד לא מחזיק, אין למי עוד למכור</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">negMom — מומנטום שלילי</span>
-            <span class="explainer-score-detail">תשואת הסל ב-20 הימים האחרונים, הפוכה בסימן — עוצמת הגל הנוכחי</span>
-          </div>
-        </div>
-        <p class="explainer-prose">
-          <strong>מה מצאנו בבדיקה שלנו (2026-07-23, על הסל שלנו — לא ההיסטוריה שממנה נגזר המדד המקורי):</strong>
-          בניגוד לציפייה, ימים עם ציון גבוה דווקא הראו תשואה עתידית ממוצעת <em>גבוהה</em> יותר מהבסיס. אבל בדיקת
-          יציבות (פיצול לשתי תקופות עצמאיות) הראתה שהיתרון הזה נחלש משמעותית בתקופה העדכנית יותר (פי ~1.5 מהבסיס,
-          לעומת פי ~4.6 בתקופה הישנה). recall/precision מול 17 תחתיות אמיתיות שזיהינו: לכל היותר <strong>35%/29%</strong> —
-          הרבה מתחת ל-94%/92% שאימתנו לחוק ההתרעה של ה-Fragility. גם רכיב "מחזור הפאניקה" לבדו לא הראה יתרון על הבסיס.
-        </p>
-        <p class="explainer-prose">
-          <strong>מה זה לא:</strong> תצוגה בלבד, לגמרי — <strong>אין שום סף התרעה, צבע, או טריגר קשור למדד הזה</strong>.
-          בניגוד ל-Fragility, לא מצאנו רמת פעולה אמינה, ולכן אין קו סף בגרף בשבילו. הוא כאן כדי לתת הקשר —
-          "כמה עמוק אנחנו במחזור" — לא כדי להגיד "עכשיו".
-        </p>
-      </section>
-
-      <!-- Differences vs the parallel system + our rationale -->
-      <section class="explainer-section" aria-labelledby="ex-parallel">
-        <h2 class="explainer-h2" id="ex-parallel"><span class="material-symbols-outlined" aria-hidden="true">alt_route</span>למה הגרסה שלנו שונה ממערכת מקבילה</h2>
-        <p class="explainer-prose">
-          קיימת מערכת מקבילה (בפייתון) שמודדת בדיוק את אותו רעיון על אותו <strong>סל-ליבה של 10 מניות</strong> —
-          אישוש חוצה-מערכות נחמד: אותה נוסחה (ממוצע 6 ציוני-Z) ואותה מסקנה איכותית
-          (<strong>גלאי משטר, לא גלאי פסגות</strong> · תופס ~4 מתוך 13 נפילות · עיוור לזעזועי מאקרו).
-          השווינו את שתי הגישות רכיב-רכיב; בכל מקום שבו הן נבדלות, זו ההחלטה שלנו והנימוק:
-        </p>
-        <div class="explainer-table-wrap">
-          <table class="explainer-table">
-            <caption>ההבדלים מול המערכת המקבילה — וההחלטה שלנו</caption>
-            <thead>
-              <tr>
-                <th>נושא</th>
-                <th>אצלנו</th>
-                <th>אצלם</th>
-                <th>למה בחרנו בשלנו</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>שער "קרוב לשיא"</td>
-                <td><strong>2% משיא 250 יום</strong></td>
-                <td>3% משיא 60 יום</td>
-                <td>מחמיר = נקי יותר. השער הרופף שלהם נותן דיוק 50–69%, שלנו 90–100% — כי שיא-60-יום נדלק גם על קפיצות בתוך שוק דובי (2022). המחיר: פחות אזהרות, אבל אמיתיות.</td>
-              </tr>
-              <tr>
-                <td>שכבות אזהרה</td>
- <td><strong>דו-שכבתי</strong> Alert + Watch</td>
-                <td>אזהרה יחידה</td>
-                <td>Alert נדיר ומדויק (חצייה מעל 1.0 <em>וגם</em> קרוב-לשיא), Watch מוקדם ורחב (core3/climax) — שתי רמות במקום אחת.</td>
-              </tr>
-              <tr>
-                <td>חלון נרמול (Z)</td>
-                <td><strong>מ-2022</strong> (עידן AI)</td>
-                <td>מ-2018</td>
-                <td>רג'ים השבבים/AI שונה מבנית מלפניו, אז ה"נורמלי" צריך להיות עידן-AI. ההשפעה על הציון הנוכחי זעירה (‎−0.01 מול ‎+0.13 — שניהם "רגוע"). וממילא ה-IPO של CRDO (ינואר 2022) חוסם אותנו ל-2022.</td>
-              </tr>
-              <tr>
-                <td>תצוגה מול תיקוף</td>
-                <td><strong>שניהם על 10-הליבה</strong></td>
-                <td>תצוגת 20 / תיקוף 10</td>
-                <td>אחידות: הכותרת ("מרחק מהשיא", "קרוב לשיא?") והסיגנל-שאומת יושבים על אותו סל בדיוק. אצלם מדד ה-20 מרוכך ע"י מגה-קאפ ולא תואם לסטטיסטיקות התיקוף.</td>
-              </tr>
-              <tr>
-                <td>מד המיצוי (Capitulation)</td>
-                <td><strong>תצוגה בלבד</strong>, מתויג</td>
-                <td>הוסר לגמרי</td>
-                <td>שתי הגישות מסכימות שאינו אמין לפעולה. אנחנו משאירים אותו כהקשר מתויג "תיאורי בלבד" ("כמה עמוק במחזור") — בלי שום טריגר — במקום להסתיר.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="explainer-prose explainer-prose--note">
-          <strong>שורה תחתונה:</strong> ההבדלים הם בכיול, לא במסקנה. שתי המערכות מאמתות זו את זו על אותו סל,
-          ובחרנו בכל צומת את הצד המחמיר/הנקי יותר. הקריאה הנוכחית זהה בשתיהן: הרכיב היחיד ה"חם" הוא המתאם בין
-          המניות (ירידות מתואמות = פאניקה, לא אופוריה) — כלומר אין פרופיל של שיא, ואין אזהרה.
         </p>
       </section>
 
