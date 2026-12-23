@@ -27,7 +27,7 @@ function row(date: string, over: Partial<MarketContextRow> = {}): MarketContextR
 const day = (i: number) => `2026-01-${String(i).padStart(2, '0')}`;
 
 describe('buildMarketContextQuery', () => {
-  // The fragility panel already shipped this bug once: a plain ASC LIMIT pins
+  // This bug shipped once before: a plain ASC LIMIT pins
   // the window to the oldest rows and the chart stops advancing.
   it('takes the NEWEST rows and returns them ascending', () => {
     const q = buildMarketContextQuery({});

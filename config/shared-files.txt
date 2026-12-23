@@ -18,10 +18,7 @@
 # radars have different feature sets — config/index.ts, index.ts, llmSummary.ts,
 # marketData.ts, telegramBot.ts, types/index.ts, championScore.ts, setup.ts,
 # snapshotWriter.ts — plus everything that exists on only one branch (the
-# lean/ modules on stable, the dashboard). The fragility rule layer IS listed:
-# purpleFragility.ts + src/shared/fragilityRule.ts + its test are the single
-# source of the Alert/Watch rule for both branches (2026-08-25) and must
-# never drift.
+# lean/ modules on stable, the dashboard).
 #
 # The guard itself is listed (workflow + check script) so it cannot silently
 # diverge either — it lives on BOTH branches since 2026-08-27 (review-panel P1:
@@ -35,9 +32,7 @@ scripts/check-branch-drift.sh
 src/config/israeliNames.json
 src/services/finnhubFundamentals.ts
 src/services/monitorTracker.ts
-src/services/purpleFragility.ts
 src/services/rvolCalculator.ts
-src/shared/fragilityRule.ts
 src/utils/acceleration.ts
 src/utils/errorHandler.ts
 src/utils/escapeHtml.ts
@@ -50,4 +45,3 @@ src/utils/tags.ts
 src/utils/technicalAnalysis.ts
 src/utils/tradingDate.ts
 src/utils/writeScanResults.ts
-tests/fragilityRule.test.ts

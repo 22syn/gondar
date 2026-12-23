@@ -152,9 +152,6 @@ let sortKey = 'rs';
 let sortDir = -1; // -1 = descending
 /** @type {Chart|null} */
 let chart = null;
-let fragChart = null;
-/** @type {Chart|null} Modal (expanded-view) instance of the fragility chart. */
-let fragChartModal = null;
 /** @type {Chart|null} Williams %R weekly chart, and its expanded-modal twin. */
 let wrChart = null;
 let wrChartModal = null;
@@ -163,8 +160,6 @@ let mcChart = null;
 let mcChartModal = null;
 /** Last-loaded market_context rows, kept so the modal can re-render the same data. */
 let marketContextRows = [];
-/** Last-loaded fragility rows, kept so the expanded modal can re-render the same data. */
-let fragilityRows = [];
 /** Calendar view state: which month/year the popover is currently showing */
 let calViewYear  = 0;
 let calViewMonth = 0; // 0-11
@@ -546,7 +541,7 @@ function renderCards() {
     // Top tier. The tooltip carries the caution on purpose: this card is the one
     // most likely to be read as "buy these", and RS 95+ is also the tier that
     // took the biggest hit when momentum turned (June 2026).
-    ['RS≥95',         s.rs95 ?? 0,   'stat-card--highlight',  'whatshot',               'RS≥95: הקצה העליון של הרשימה. לא איתות כניסה בפני עצמו — קודם בדקו Fragility; בשבירת מומנטום (כמו ביוני 2026) זו השכבה שנפגעת הכי חזק.'],
+    ['RS≥95',         s.rs95 ?? 0,   'stat-card--highlight',  'whatshot',               'RS≥95: הקצה העליון של הרשימה. לא איתות כניסה בפני עצמו; בשבירת מומנטום (כמו ביוני 2026) זו השכבה שנפגעת הכי חזק.'],
   ];
 
   container.innerHTML = defs.map(([lbl, val, extra, icon, title]) => `
@@ -618,226 +613,6 @@ function renderChart() {
   });
 }
 
-/* ─── Purple Fragility chart ──────────────────────────────────────────────── */
-
-/**
- * Load the Purple List fragility series (written daily by the Smart pipeline)
- * and render it as a line chart with the 1.0 warning threshold. The series is
- * global (not per selected day) — loaded once at boot. Hidden when empty.
- */
-async function loadFragility() {
-  let rows = [];
-  try {
-    const resp = await fetch('/api/fragility');
-    if (resp.ok) rows = await resp.json();
-  } catch { /* keep panel hidden */ }
-  if (!Array.isArray(rows) || rows.length === 0) return;
-  fragilityRows = rows;
-  $('#fragility-wrap').hidden = false;
-  renderFragilityChart(rows, 'fragility-chart');
-}
-
-function renderFragilityChart(rows, canvasId) {
-  const isModal = canvasId === 'chart-modal-canvas';
-  if (isModal) {
-    if (fragChartModal) { fragChartModal.destroy(); fragChartModal = null; }
-  } else if (fragChart) {
-    fragChart.destroy(); fragChart = null;
-  }
-  const labels = rows.map((r) => r.scan_date.slice(5)); // MM-DD
-  const scores = rows.map((r) => r.score);
-  const capitulation = rows.map((r) => r.capitulation ?? null);
-  const hasCapitulation = capitulation.some((v) => v != null);
-  const threshold = rows.map(() => 1.0);
-  const qqqIndex = rows.map((r) => r.qqq_index ?? null);
-  const hasQqq = qqqIndex.some((v) => v != null);
-
-  // The Alert/Watch rule is NOT evaluated here anymore. Since 2026-08-25 the
-  // single source is src/shared/fragilityRule.ts (repo root, drift-guarded
-  // identical on both branches); /api/fragility evaluates it server-side and
-  // ships per-row `tier` (held state) and `cross` (newly-fired marker —
-  // one per crossing, matching the Telegram cadence). This file only renders.
-  //
-  // Why the two Watch arms are DRAWN differently (styling below): core3 runs
-  // 81% precision and still messages; climax-only runs 33% — below the 31%
-  // base rate — so it is chart-only (study 2026-07-27,
-  // docs/research/fragility-calibration on main).
-  const marker = rows.map((r) => r.cross ?? null);
-  const heldState = (r) =>
-    // Plain text, no icon markup: this string is drawn into the Chart.js
-    // canvas tooltip, where Material Symbols ligatures would render as the
-    // literal word ("circle") instead of a glyph.
-    r.tier === 'alert' ? 'Alert פעיל'
-      : r.tier === 'watch-core3' ? 'Watch פעיל (core3)'
-        : r.tier === 'climax-only' ? 'climax בלבד — תיאורי, לא נשלחת הודעה'
-          : 'שקט';
-
-  const ctx = $('#' + canvasId).getContext('2d');
-  const chartInstance = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels,
-      datasets: [
-        {
-          label: 'Fragility (אופוריה)',
-          data: scores,
-          borderColor: 'rgba(255,107,53,0.95)',
-          backgroundColor: 'rgba(255,107,53,0.12)',
-          borderWidth: 1.6,
-          // Dots mark the day the real rule newly fired. Three weights, matching
-          // how much each one earns: Alert (solid red), Watch/core3 (solid white
-          // — the arm that still messages; white rather than the accent so it
-          // stays legible on the orange line), climax-only (small hollow slate,
-          // deliberately quiet: 33% precision, below base rate).
-          pointRadius: (ctx) => {
-            const m = marker[ctx.dataIndex];
-            return m === 'alert' ? 3.6 : m === 'watch' ? 2.6 : m === 'soft' ? 2.2 : 0;
-          },
-          pointBackgroundColor: (ctx) => {
-            const m = marker[ctx.dataIndex];
-            return m === 'alert' ? 'rgba(248,113,113,0.95)'
-              : m === 'watch' ? 'rgba(255,255,255,0.95)'
-                : 'transparent';
-          },
-          pointBorderColor: (ctx) =>
-            (marker[ctx.dataIndex] === 'soft' ? 'rgba(157,166,185,0.8)' : 'transparent'),
-          pointBorderWidth: (ctx) => (marker[ctx.dataIndex] === 'soft' ? 1.2 : 0),
-          pointHoverRadius: (ctx) => {
-            const m = marker[ctx.dataIndex];
-            return m === 'alert' ? 4.4 : m === 'watch' ? 3.6 : m === 'soft' ? 3.2 : 3;
-          },
-          pointHitRadius: 6,
-          tension: 0.25,
-          fill: false,
-        },
-        // Capitulation Score (מד המיצוי) — bottom-detection companion, descriptive
-        // only. No threshold line for it: our own validation (see explainer tab)
-        // found no reliable action level, unlike the Fragility score's 1.0.
-        {
-          label: 'Capitulation (מיצוי)',
-          data: capitulation,
-          borderColor: 'rgba(157,166,185,0.95)',
-          backgroundColor: 'rgba(157,166,185,0.10)',
-          borderWidth: 1.6,
-          pointRadius: 0,
-          pointHitRadius: 6,
-          tension: 0.25,
-          fill: false,
-          // Off by default (click the legend to enable) — keeps the chart to
-          // just the Fragility line on first load; Capitulation/QQQ are
-          // secondary overlays, not the primary signal.
-          hidden: true,
-        },
-        // Reference line only — the real Alert also requires the basket to be
-        // near its own running high (indexNearHigh, not persisted per-day here),
-        // so a score crossing 1.0 on this chart isn't identical to a real alert
-        // having fired. See the tooltip / explainer tab for the full rule.
-        {
-          label: 'סף 1.0 (ייחוס — לא הכלל המלא)',
-          data: threshold,
-          borderColor: 'rgba(248,113,113,0.7)',
-          borderWidth: 1,
-          borderDash: [5, 4],
-          pointRadius: 0,
-          pointHitRadius: 0,
-          fill: false,
-        },
-        // QQQ (Nasdaq-100), rebased to 100 at this chart's first day — plotted
-        // on its own right-hand axis (y1) so its price scale never fights the
-        // 0-2ish fragility/capitulation scores. Lets you eyeball whether a
-        // purple peak actually led the next market pullback.
-        {
-          label: 'QQQ (נאסד"ק 100, מנורמל)',
-          data: qqqIndex,
-          borderColor: 'rgba(100,116,139,0.9)',
-          borderWidth: 1.4,
-          borderDash: [2, 2],
-          pointRadius: 0,
-          pointHitRadius: 6,
-          tension: 0.15,
-          fill: false,
-          yAxisID: 'y1',
-          // Off by default — see Capitulation dataset above for why.
-          hidden: true,
-        },
-      ],
-    },
-    options: {
-      animation: false,
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: {
-          display: true,
-          labels: {
-            color: '#9da6b9',
-            font: { size: 10 },
-            boxWidth: 12,
-            filter: (item) => item.text !== 'סף 1.0 (ייחוס — לא הכלל המלא)',
-          },
-        },
-        tooltip: {
-          backgroundColor: '#151923',
-          borderColor: '#282e39',
-          borderWidth: 1,
-          titleColor: '#ffffff',
-          bodyColor: '#9da6b9',
-          filter: (item) => item.datasetIndex === 0 || item.datasetIndex === 1 || item.datasetIndex === 3,
-          callbacks: {
-            title: (items) => (items[0] ? rows[items[0].dataIndex].scan_date : ''),
-            label: (item) => {
-              const r = rows[item.dataIndex];
-              const z = (v) => (v == null ? '—' : v.toFixed(1));
-              if (item.datasetIndex === 3) {
-                return r.qqq_index == null ? 'QQQ: —' : `QQQ: ${r.qqq_index.toFixed(1)} (בסיס 100)`;
-              }
-              if (item.datasetIndex === 1) {
-                return r.capitulation == null
-                  ? 'Capitulation: —'
-                  : `Capitulation: ${r.capitulation.toFixed(2)} (תיאורי בלבד, לא טריגר)`;
-              }
-              return [
-                heldState(r),
-                `ציון: ${r.score.toFixed(2)}  |  core3: ${z(r.core3)}  |  climax: ${z(r.climax)}`,
-                `DD: ${r.drawdown_pct == null ? '—' : r.drawdown_pct.toFixed(1) + '%'}` +
-                  (r.canary_count != null ? ` | Canary: ${r.canary_count}` : ' | רחוק מהשיא'),
-                `wick ${z(r.wick10_z)} | %>50 ${z(r.pct_above50_z)} | dist ${z(r.dist20_z)}`,
-                `ext ${z(r.ext50_z)} | corr ${z(r.corr20_z)} | disp ${z(r.disp10_z)}`,
-              ];
-            },
-          },
-        },
-      },
-      scales: {
-        x: {
-          ticks: {
-            color: '#9da6b9',
-            font: { size: 9, family: 'Space Grotesk, sans-serif' },
-            maxTicksLimit: 12,
-            maxRotation: 0,
-          },
-          grid: { color: '#282e39' },
-        },
-        y: {
-          ticks: { color: '#9da6b9', font: { size: 10 } },
-          grid: { color: '#282e39' },
-        },
-        y1: {
-          position: 'right',
-          display: hasQqq,
-          ticks: { color: 'rgba(100,116,139,0.9)', font: { size: 10 } },
-          grid: { drawOnChartArea: false },
-        },
-      },
-    },
-  });
-
-  if (isModal) fragChartModal = chartInstance;
-  else fragChart = chartInstance;
-}
-
-
 /* ─── Dialog focus management ─────────────────────────────────────────────── */
 
 /**
@@ -902,21 +677,7 @@ function releaseDialogFocus(dialog) {
 
 /* ─── Chart modal (expanded view) ─────────────────────────────────────────── */
 
-function openFragilityModal() {
-  if (fragilityRows.length === 0) return;
-  $('#chart-modal-title').innerHTML = document.querySelector('#fragility-wrap .chart-title').innerHTML;
-  $('#chart-modal').hidden = false;
-  $('#chart-modal-overlay').hidden = false;
-  document.body.style.overflow = 'hidden';
-  renderFragilityChart(fragilityRows, 'chart-modal-canvas');
-
-  const modal = $('#chart-modal');
-  modal._escHandler = (e) => { if (e.key === 'Escape') closeFragilityModal(); };
-  document.addEventListener('keydown', modal._escHandler);
-  captureDialogFocus(modal, $('#btn-expand-fragility'));
-}
-
-function closeFragilityModal() {
+function closeChartModal() {
   const modal = $('#chart-modal');
   $('#chart-modal').hidden = true;
   $('#chart-modal-overlay').hidden = true;
@@ -924,7 +685,6 @@ function closeFragilityModal() {
   // Both panels render into #chart-modal-canvas, so whichever one is open must
   // be destroyed here — leaving an instance attached leaks it and makes the
   // next open render on top of a live chart.
-  if (fragChartModal) { fragChartModal.destroy(); fragChartModal = null; }
   if (wrChartModal) { wrChartModal.destroy(); wrChartModal = null; }
   if (mcChartModal) { mcChartModal.destroy(); mcChartModal = null; }
   if (modal._escHandler) { document.removeEventListener('keydown', modal._escHandler); modal._escHandler = null; }
@@ -2018,12 +1778,11 @@ async function boot() {
     renderTable();
   });
 
-  // Fragility chart — expand to a larger modal view
-  $('#btn-expand-fragility').addEventListener('click', openFragilityModal);
+  // Chart panels — expand to a larger modal view
   $('#btn-expand-wr').addEventListener('click', openWrModal);
   $('#btn-expand-mc').addEventListener('click', openMcModal);
-  $('#btn-close-chart-modal').addEventListener('click', closeFragilityModal);
-  $('#chart-modal-overlay').addEventListener('click', closeFragilityModal);
+  $('#btn-close-chart-modal').addEventListener('click', closeChartModal);
+  $('#chart-modal-overlay').addEventListener('click', closeChartModal);
 
   // Tab navigation: signals ↔ watchlist ↔ explainer
   $('#tab-signals').addEventListener('click', () => switchTab('signals'));
@@ -2101,8 +1860,6 @@ async function boot() {
   // Select most recent day (index 0 = newest first per API contract)
   await selectDay(latestDate);
 
-  // Fragility series is global (not per-day) — load once, after the main view.
-  loadFragility();
   loadMarketContext();
 
   // Current TradingView watchlist — global (not per-day) — load once too.
@@ -2529,7 +2286,7 @@ function renderWrChart(rows, canvasId) {
       ],
     },
     options: {
-      // Matches dist-chart and fragility-chart, which have always set this —
+      // Matches dist-chart, which has always set this —
       // and not for taste. Chart.js animates from the scale's base via
       // requestAnimationFrame; when those frames do not fire, every point stays
       // parked at the base and the canvas paints NOTHING, while the chart still
@@ -2557,7 +2314,7 @@ function renderWrChart(rows, canvasId) {
 }
 
 /**
- * Expanded view of the Williams %R chart. Mirrors openFragilityModal exactly —
+ * Expanded view of the Williams %R chart. Mirrors openWrModal exactly —
  * same dialog, same overlay, same body-scroll lock, same Escape handler. The
  * first version showed the dialog without the overlay, which left the backdrop
  * un-dimmed, click-outside dead and Escape inert.
@@ -2571,7 +2328,7 @@ function openWrModal() {
   renderWrChart(marketContextRows, 'chart-modal-canvas');
 
   const modal = $('#chart-modal');
-  modal._escHandler = (e) => { if (e.key === 'Escape') closeFragilityModal(); };
+  modal._escHandler = (e) => { if (e.key === 'Escape') closeChartModal(); };
   document.addEventListener('keydown', modal._escHandler);
   captureDialogFocus(modal, $('#btn-expand-wr'));
 }
@@ -2630,7 +2387,7 @@ function renderMcChart(rows, canvasId) {
       ],
     },
     options: {
-      // Matches dist-chart and fragility-chart, which have always set this —
+      // Matches dist-chart, which has always set this —
       // and not for taste. Chart.js animates from the scale's base via
       // requestAnimationFrame; when those frames do not fire, every point stays
       // parked at the base and the canvas paints NOTHING, while the chart still
@@ -2668,7 +2425,7 @@ function renderMcChart(rows, canvasId) {
   if (isModal) mcChartModal = chart; else mcChart = chart;
 }
 
-/** Expanded view of the breadth chart. Mirrors openFragilityModal exactly. */
+/** Expanded view of the breadth chart. Mirrors openWrModal exactly. */
 function openMcModal() {
   if (marketContextRows.length === 0) return;
   $('#chart-modal-title').innerHTML = document.querySelector('#market-context-wrap .chart-title').innerHTML;
@@ -2678,7 +2435,7 @@ function openMcModal() {
   renderMcChart(marketContextRows, 'chart-modal-canvas');
 
   const modal = $('#chart-modal');
-  modal._escHandler = (e) => { if (e.key === 'Escape') closeFragilityModal(); };
+  modal._escHandler = (e) => { if (e.key === 'Escape') closeChartModal(); };
   document.addEventListener('keydown', modal._escHandler);
   captureDialogFocus(modal, $('#btn-expand-mc'));
 }

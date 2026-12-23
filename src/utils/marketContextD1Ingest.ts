@@ -85,7 +85,7 @@ export function buildMarketContextBatches(day: MarketContextDay, stamp: string):
 
 /**
  * Add columns that arrived after the table already existed. Same
- * duplicate-column-tolerant pattern as fragilityD1Ingest and
+ * duplicate-column-tolerant pattern as
  * dashboard/src/ingestD1.ts's ensureSchema.
  *
  * Exported because more than one writer exists: the live ingest below AND

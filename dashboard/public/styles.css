@@ -217,25 +217,6 @@ button { font-family: inherit; }
   margin-inline-start: 0.15em;
 }
 
-/* ═══════════════════════════════════════════════
-   FRAGILITY MARKER LEGEND
-   Mirrors the Chart.js point styles exactly: solid red = Alert,
-   solid white = Watch/core3, hollow slate = climax-only.
-═══════════════════════════════════════════════ */
-.mk {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-full, 9999px);
-  margin-inline-end: 4px;
-  vertical-align: 1px;
-}
-
-.mk--alert  { background: rgba(248, 113, 113, 0.95); }
-.mk--watch  { background: rgba(255, 255, 255, 0.95); }
-.mk--climax { background: transparent; border: 1.2px solid rgba(157, 166, 185, 0.8); }
-
-
 .header-meta {
   font-family: var(--mono);
   font-size: var(--fs-sm);
@@ -538,17 +519,6 @@ main {
   color: var(--muted);
   margin-bottom: 8px;
   font-family: var(--mono);
-}
-
-.chart-wrap--fragility {
-  grid-column: 1 / -1;   /* full-width row under cards + score chart */
-  border-color: rgba(255, 107, 53, 0.35);
-}
-
-/* Chart.js with maintainAspectRatio:false needs an explicitly sized box. */
-.chart-wrap--fragility .chart-box {
-  position: relative;
-  height: 200px;
 }
 
 .chart-subtitle {

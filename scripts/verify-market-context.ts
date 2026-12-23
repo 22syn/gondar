@@ -17,7 +17,7 @@
  * through the TradingView MCP. Verified 2026-08-22 that it answers without any
  * login or cookie, which is what makes this runnable in CI — the MCP is not
  * available to a plain Node process, and the cookie-based path is exactly the
- * fragility this panel was built to remove.
+ * weak spot this panel was built to remove.
  *
  * Usage:  npm run verify:market-context [-- --date YYYY-MM-DD]
  */

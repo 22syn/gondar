@@ -1,7 +1,7 @@
 /**
  * Minimal Cloudflare D1 HTTP client, shared by the dashboard ingest paths.
  *
- * Extracted so the RS / setup / fragility ingests can share one transport
+ * Extracted so the RS / setup ingests can share one transport
  * instead of each carrying its own copy of the fetch + error handling. On
  * `main` this helper lives inside setupD1Ingest.ts; here it stands alone
  * because the three ingests are being migrated in separate slices and would
