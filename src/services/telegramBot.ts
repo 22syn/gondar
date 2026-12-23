@@ -15,7 +15,6 @@ import { isGoldTierAlert } from '../utils/championScore.js';
 // `classifyTickersWithGroq` (the ticker-type utility) is still imported separately in index.ts.
 import type { MonitorUpdateSummary } from './monitorTracker.js';
 import type { MarketHealth } from './marketData.js';
-import { FRAGILITY_THRESHOLD, CORE3_THRESHOLD, CORE3_WATCH_DISPLAY, CLIMAX_THRESHOLD, type FragilityResult } from './purpleFragility.js';
 
 const TELEGRAM_MAX_LENGTH = 4096;
 /** Delay between sends to avoid Telegram rate limit (429) when sending many chunks */
@@ -119,8 +118,7 @@ function formatReportHeader(
     actionCounts: { buy: number; watch: number; caution: number },
     topSectors?: Array<{ sector: string; rank: number; median63d: number }>,
     marketHealth?: MarketHealth | null,
-    goldCount = 0,
-    fragility?: FragilityResult | null
+    goldCount = 0
 ): string {
     const regimeBadge =
         regime === 'bear' ? ' | 🐻 Bear (SPY<SMA200)' : regime === 'bull' ? ' | 🐂 Bull' : '';
@@ -160,41 +158,10 @@ function formatReportHeader(
             `(${marketHealth.score}/3) <i>(${bits})</i>\n`;
     }
 
-    // Purple List fragility gauge — display-only, gates nothing (like healthLine).
-    // Two-tier emoji mirrors the model v2 alert rules: 🔴 when mean6 is over
-    // threshold AND the basket is near its high; 🟡 when core3 is elevated, or
-    // climax is elevated while near the high; 🟢 otherwise. `capitulation` (the
-    // bottom-detection companion gauge) is shown for context only — it never
-    // affects the emoji, and has no alert/threshold of its own (see
-    // PRD-capitulation-score.md: our own validation found it isn't precise
-    // enough to act on).
-    // All values are numbers formatted here; no user strings → no escapeHtml needed.
-    let fragilityLine = '';
-    if (fragility?.latest.score != null) {
-        const s = fragility.latest.score;
-        const c3 = fragility.latest.core3;
-        const climax = fragility.latest.climax;
-        const capitulation = fragility.latest.capitulation;
-        const nearHigh = fragility.indexNearHigh;
-        const emoji =
-            s >= FRAGILITY_THRESHOLD && nearHigh ? '🔴'
-            : (c3 != null && c3 >= CORE3_WATCH_DISPLAY) || (climax != null && climax >= CLIMAX_THRESHOLD && nearHigh) ? '🟡'
-            : '🟢';
-        const dd = fragility.latest.drawdownPct;
-        const canaryBit = nearHigh ? ` | Canary ${fragility.canaryCount}/${fragility.tickersUsed.length}` : '';
-        const core3Bit = c3 != null ? ` | core3 ${c3.toFixed(2)}` : '';
-        const climaxBit = climax != null ? ` | climax ${climax.toFixed(2)}` : '';
-        const capitulationBit = capitulation != null ? ` | capitulation ${capitulation.toFixed(2)}` : '';
-        fragilityLine =
-            `🟣 <b>Purple Fragility:</b> ${emoji} ${s.toFixed(2)} ` +
-            `<i>(סף ${FRAGILITY_THRESHOLD.toFixed(1)})</i>${core3Bit}${climaxBit}${capitulationBit} | DD ${dd.toFixed(1)}%${canaryBit}\n`;
-    }
-
     return (
         `🛰 <b>SMART VOLUME RADAR</b>\n` +
         `📅 <code>${date}</code>${regimeBadge}\n` +
         healthLine +
-        fragilityLine +
         actionLine +
         goldLine +
         sectorLine +
@@ -544,8 +511,7 @@ export function formatDailyReport(
     _failedTickers: string[] = [],
     graduations?: GraduationInfo[],
     monitorMetaByTicker?: Map<string, MonitorMeta>,
-    marketHealth?: MarketHealth | null,
-    fragility?: FragilityResult | null
+    marketHealth?: MarketHealth | null
 ): string {
     const gradSection = formatGraduationSection(graduations);
     if (topSignals.length === 0) {
@@ -605,7 +571,7 @@ export function formatDailyReport(
 
     const goldCount = topSignals.filter(isGoldTierAlert).length;
     let message = formatReportHeader(
-        date, bullish, bearish, regime, actionCounts, topSectors, marketHealth, goldCount, fragility);
+        date, bullish, bearish, regime, actionCounts, topSectors, marketHealth, goldCount);
     if (gradSection) {
         message = gradSection + message;
     }
@@ -761,8 +727,6 @@ export interface ReportScope {
     monitorMetaByTicker?: Map<string, MonitorMeta>;
     /** SPY-derived market-health banner (display-only). Omitted when fetch failed. */
     marketHealth?: MarketHealth | null;
-    /** Purple List fragility gauge (display-only). Omitted when compute failed. */
-    fragility?: FragilityResult | null;
 }
 
 /**
@@ -792,91 +756,6 @@ function formatGraduationSection(graduations: GraduationInfo[] | undefined): str
     );
     lines.push('━━━━━━━━━━━━━━━━━━━━━━\n');
     return lines.join('\n');
-}
-
-/**
- * Standalone ⚠️ alert sent only on the day the compound condition — mean6
- * over threshold AND the basket itself near its running high — newly holds
- * (anti-spam: crossedUp is false while it stays true). Display-only — never
- * gates any scan signal.
- */
-export function formatFragilityAlert(f: FragilityResult): string {
-    const s = f.latest.score ?? 0;
-    const prev = f.prevScore;
-    const componentLabels: Array<[keyof typeof f.latest.z, string]> = [
-        ['wick10', 'wick10'],
-        ['pctAbove50', '%>MA50'],
-        ['dist20', 'dist20'],
-        ['ext50', 'ext50'],
-        ['corr20', 'corr20'],
-        ['disp10', 'disp10'],
-    ];
-    const components = componentLabels
-        .map(([key, label]) => ({ label, z: f.latest.z[key] }))
-        .filter((c): c is { label: string; z: number } => c.z != null)
-        .sort((a, b) => b.z - a.z)
-        .map((c) => `${c.label} ${c.z >= 0 ? '+' : ''}${c.z.toFixed(1)}`)
-        .join(' | ');
-    const canaryBit = f.indexNearHigh
-        ? ` | Canary: ${f.canaryCount}/${f.tickersUsed.length}`
-        : '';
-    return (
-        `⚠️ <b>PURPLE FRAGILITY — חציית סף</b>\n` +
-        `━━━━━━━━━━━━━━━━━━━━━━\n` +
-        `🟣 ציון שבירוּת: <b>${s.toFixed(2)}</b>` +
-        (prev != null ? ` (אתמול ${prev.toFixed(2)} → חצה את ${FRAGILITY_THRESHOLD.toFixed(1)}, הסל קרוב לשיא)` : '') +
-        `\n` +
-        `📉 Index: DD ${f.latest.drawdownPct.toFixed(1)}% מהשיא${canaryBit}\n` +
-        `רכיבים (z): ${components}\n\n` +
-        `<i>מחקר: ציון מעל ${FRAGILITY_THRESHOLD.toFixed(1)} כשהסל קרוב לשיא היסטורית הקדים חולשה בסל ה-Purple ` +
-        `(75% מהנפילות של &gt;7% תוך 15 ימי מסחר, In-Sample). תצוגה בלבד — לא משנה שום התראת סריקה.</i>`
-    );
-}
-
-const WATCH_TRIGGER_LABEL_HE: Record<'core3' | 'climax' | 'both', string> = {
-    core3: 'core3',
-    climax: 'climax (נפח בסמוך לשיא)',
-    both: 'core3 + climax',
-};
-
-/**
- * 🟡 Watch alert — sent only on the day the core3 arm (wick+dist+disp z-mean)
- * newly crosses its threshold. Softer tier than the 🔴 mean6+nearHigh alert.
- * Display-only, gates nothing.
- *
- * The climax arm still fires `watchTrigger` and is still charted, but no longer
- * sends a message (see `watchAlertable`). PR #82's split-half result stands on
- * recall — the combined rule caught 94%/92% of >7% tops — but the 2026-07-27
- * study decomposed it: climax-only ran 33% precision against a 31% base rate,
- * core3 ran 81%. Restricting the message path to core3 moves 🟡 precision
- * 58% → 81% and volume 31 → 16 over the 252 sessions measured.
- */
-export function formatFragilityWatchAlert(f: FragilityResult): string {
-    const c3 = f.latest.core3 ?? 0;
-    const climax = f.latest.climax;
-    const prev = f.prevCore3;
-    const z = f.latest.z;
-    const fmt = (v: number | null): string => (v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(1)}`);
-    const canaryBit = f.indexNearHigh
-        ? ` | Canary: ${f.canaryCount}/${f.tickersUsed.length}`
-        : '';
-    const triggerBit = f.watchTrigger != null
-        ? ` | מקור ההתראה: ${WATCH_TRIGGER_LABEL_HE[f.watchTrigger]}`
-        : '';
-    return (
-        `🟡 <b>PURPLE FRAGILITY — Watch</b>\n` +
-        `━━━━━━━━━━━━━━━━━━━━━━\n` +
-        `🟣 core3 (פתילים+חלוקה+פיזור): <b>${c3.toFixed(2)}</b>` +
-        (prev != null ? ` (אתמול ${prev.toFixed(2)} → חצה את ${CORE3_THRESHOLD.toFixed(1)})` : '') +
-        `\n` +
-        `climax (נפח קונטקסטואלי): <b>${climax != null ? climax.toFixed(2) : '—'}</b> (תיאורי בלבד)${triggerBit}\n` +
-        `ציון מלא (mean6): ${f.latest.score?.toFixed(2) ?? '—'} | ` +
-        `DD ${f.latest.drawdownPct.toFixed(1)}%${canaryBit}\n` +
-        `רכיבי הליבה (z): wick ${fmt(z.wick10)} | dist ${fmt(z.dist20)} | disp ${fmt(z.disp10)}\n\n` +
-        `<i>שכבת ה-Watch נשלחת רק על core3 (סף ${CORE3_THRESHOLD.toFixed(1)}): דיוק 81% מול ` +
-        `שיעור בסיס 31%, על 252 המסחר שנמדדו. רכיב climax ממשיך להופיע בגרף אך אינו שולח ` +
-        `הודעה — דיוקו 33%, מתחת לשיעור הבסיס. רמת דריכות — לא שינוי בשום התראת סריקה.</i>`
-    );
 }
 
 /** Format watchlist summary: total in sheet, analyzed, not analyzed with reasons */
@@ -941,8 +820,7 @@ export async function sendDailyReport(
         failedTickers,
         scope?.graduations,
         scope?.monitorMetaByTicker,
-        scope?.marketHealth,
-        scope?.fragility
+        scope?.marketHealth
     );
     const chunks = chunkMessage(report);
 

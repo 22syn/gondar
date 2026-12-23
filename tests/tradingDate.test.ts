@@ -103,7 +103,7 @@ describe('getLastTradingDay', () => {
 
     describe('market holidays', () => {
         // The case this was written for: the scan is scheduled Mon-Fri, Labor Day is a
-        // Monday, and the frozen OOS log takes one immutable row per returned date. Before
+        // Monday, and each returned date is recorded as a trading day. Before
         // the holiday table this returned 09-07 and recorded a day with no session.
         it('walks back off Labor Day (Mon 2026-09-07) to the Friday before', () => {
             expect(getLastTradingDay(at('2026-09-07T21:00:00Z'))).toBe('2026-09-04');

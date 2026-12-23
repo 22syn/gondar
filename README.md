@@ -24,7 +24,6 @@ Sent today:
 
 Off by default (set to `1` on the `stable` Lean run to turn back on):
 - `LEAN_TELEGRAM_REPORT`: the daily Lean report.
-- `LEAN_TELEGRAM_FRAGILITY`: Purple Fragility crossing alerts.
 
 `python scripts/base-scan/scan.py --send` still sends the base-scan summary and PDF when run by hand.
 
@@ -80,7 +79,7 @@ Loaded from a Google Sheet on every run. Column A = symbol (`AAPL`, `EXA.PA`), c
 | `SMA21_TOUCH_THRESHOLD_PCT` / `SMA21_CLOSE_THRESHOLD_PCT` | 3 / 5 | Distance from SMA21 |
 | `ENABLE_LLM_SUMMARY` | true | AI summary in the classic report |
 | `LLM_PROVIDER` | openai | `openai`, `perplexity` or `gemini` (matching API key needed) |
-| `LEAN_TELEGRAM_REPORT`, `LEAN_TELEGRAM_FRAGILITY` | off | See [Telegram](#telegram) |
+| `LEAN_TELEGRAM_REPORT` | off | See [Telegram](#telegram) |
 | `DRY_RUN` | — | Runs everything, sends nothing |
 
 ## Project structure

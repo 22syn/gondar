@@ -1,12 +1,5 @@
 /**
- * Minimal Cloudflare D1 HTTP client.
- *
- * Extracted out of setupD1Ingest.ts, which used to carry this transport plus
- * fragilityD1Ingest.ts importing it from there — a dependency that survived
- * only because setup_signals/rs_daily ingest lived in the same file. Now that
- * Smart's automatic setup/RS ingest is retired (Lean/stable owns those tables),
- * setupD1Ingest.ts is gone; this is what fragilityD1Ingest.ts's manual backfill
- * path (scripts/ingest-fragility.ts) still needs.
+ * Minimal Cloudflare D1 HTTP client, used by the maintenance scripts.
  */
 
 export interface D1Config {
