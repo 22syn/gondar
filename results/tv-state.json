@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22",
+  "updatedAt": "2026-12-23",
   "watchlists": {
     "Lean Radar - Breakouts": [
       {
@@ -21,11 +21,6 @@
     ],
     "Lean Radar - Near": [
       {
-        "ticker": "GIVN",
-        "signalDate": "2026-12-08",
-        "exchange": "SIX"
-      },
-      {
         "ticker": "YUM",
         "signalDate": "2026-06-30"
       },
@@ -33,14 +28,13 @@
         "ticker": "AVIO",
         "signalDate": "2026-12-18",
         "exchange": "MIL"
+      },
+      {
+        "ticker": "V",
+        "signalDate": "2026-09-02"
       }
     ],
     "Lean Radar - Creep": [
-      {
-        "ticker": "AVIO",
-        "signalDate": "2026-12-08",
-        "exchange": "MIL"
-      },
       {
         "ticker": "KOG.OL",
         "signalDate": "2026-12-09"
@@ -78,6 +72,15 @@
       {
         "ticker": "RCL",
         "signalDate": "2026-12-22"
+      },
+      {
+        "ticker": "THEON",
+        "signalDate": "2026-12-23",
+        "exchange": "EURONEXT"
+      },
+      {
+        "ticker": "FFH.TO",
+        "signalDate": "2026-12-23"
       }
     ]
   }
