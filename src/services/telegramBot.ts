@@ -758,12 +758,6 @@ function formatGraduationSection(graduations: GraduationInfo[] | undefined): str
     return lines.join('\n');
 }
 
-const WATCH_TRIGGER_LABEL_HE: Record<'core3' | 'climax' | 'both', string> = {
-    core3: 'core3',
-    climax: 'climax (נפח בסמוך לשיא)',
-    both: 'core3 + climax',
-};
-
 /** Format watchlist summary: total in sheet, analyzed, not analyzed with reasons */
 function formatWatchlistSummary(stats: ReportScope['watchlistStats']): string {
     if (!stats || stats.totalInSheet === 0) return '';
