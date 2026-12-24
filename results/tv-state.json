@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23",
+  "updatedAt": "2026-12-24",
   "watchlists": {
     "Lean Radar - Breakouts": [
       {
@@ -32,13 +32,13 @@
       {
         "ticker": "V",
         "signalDate": "2026-09-02"
+      },
+      {
+        "ticker": "MA",
+        "signalDate": "2026-08-26"
       }
     ],
     "Lean Radar - Creep": [
-      {
-        "ticker": "KOG.OL",
-        "signalDate": "2026-12-09"
-      },
       {
         "ticker": "CBOE",
         "signalDate": "2026-12-10"
@@ -81,6 +81,22 @@
       {
         "ticker": "FFH.TO",
         "signalDate": "2026-12-23"
+      },
+      {
+        "ticker": "ANF",
+        "signalDate": "2026-12-24"
+      },
+      {
+        "ticker": "S",
+        "signalDate": "2026-12-24"
+      },
+      {
+        "ticker": "ZS",
+        "signalDate": "2026-12-24"
+      },
+      {
+        "ticker": "CHKP",
+        "signalDate": "2026-12-24"
       }
     ]
   }
