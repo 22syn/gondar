@@ -36,6 +36,14 @@
       {
         "ticker": "MA",
         "signalDate": "2026-08-26"
+      },
+      {
+        "ticker": "AMT",
+        "signalDate": "2026-12-24"
+      },
+      {
+        "ticker": "PG",
+        "signalDate": "2026-12-24"
       }
     ],
     "Lean Radar - Creep": [
@@ -96,6 +104,10 @@
       },
       {
         "ticker": "CHKP",
+        "signalDate": "2026-12-24"
+      },
+      {
+        "ticker": "CCI",
         "signalDate": "2026-12-24"
       }
     ]
