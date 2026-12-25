@@ -1,11 +1,7 @@
 {
-  "updatedAt": "2026-12-24",
+  "updatedAt": "2026-12-25",
   "watchlists": {
     "Lean Radar - Breakouts": [
-      {
-        "ticker": "ICE",
-        "signalDate": "2026-12-10"
-      },
       {
         "ticker": "PERI",
         "signalDate": "2026-12-16"
@@ -44,17 +40,17 @@
       {
         "ticker": "PG",
         "signalDate": "2026-12-24"
+      },
+      {
+        "ticker": "LMT",
+        "signalDate": "2026-12-25"
+      },
+      {
+        "ticker": "CME",
+        "signalDate": "2026-12-25"
       }
     ],
     "Lean Radar - Creep": [
-      {
-        "ticker": "CBOE",
-        "signalDate": "2026-12-10"
-      },
-      {
-        "ticker": "DOL.TO",
-        "signalDate": "2026-12-10"
-      },
       {
         "ticker": "DIN",
         "signalDate": "2026-12-15"
@@ -109,6 +105,14 @@
       {
         "ticker": "CCI",
         "signalDate": "2026-12-24"
+      },
+      {
+        "ticker": "PANW",
+        "signalDate": "2026-08-28"
+      },
+      {
+        "ticker": "FROG",
+        "signalDate": "2026-08-07"
       }
     ]
   }
