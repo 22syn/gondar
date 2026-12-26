@@ -73,6 +73,13 @@ CREATE TABLE IF NOT EXISTS base_scan_series (
   PRIMARY KEY (scan_date, ticker)
 );
 
+-- Daily candles per signal ticker for the side-panel chart. Display only.
+CREATE TABLE IF NOT EXISTS signal_series (
+  ticker TEXT PRIMARY KEY,
+  last_date TEXT NOT NULL,
+  series TEXT NOT NULL
+);
+
 -- Current TradingView watchlists, one row (id pinned to 1) holding tv-state.json.
 -- Written by scripts/push_tv_state_d1.py (tv-sync workflow on main) after every
 -- sync; served by /api/watchlist. The DDL there must stay identical to this.

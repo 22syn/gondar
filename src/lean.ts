@@ -44,7 +44,8 @@ import { loadRecentSignalTickers } from './lean/signalHistory.js';
 import { formatLeanReport, type LeanScanResult } from './lean/format.js';
 import { attachGraduated } from './lean/graduates.js';
 import { writeTradingViewWatchlist } from './lean/tradingViewWatchlist.js';
-import { writeDashboardRows } from './lean/dashboardRows.js';
+import { writeDashboardRows, rowsFromLeanResult } from './lean/dashboardRows.js';
+import { writeSignalSeries } from './lean/signalSeries.js';
 import { weinsteinStage } from './utils/weinsteinStage.js';
 import { techTags } from './utils/techTags.js';
 import { writeLeanSnapshot } from './utils/snapshotWriter.js';
@@ -61,7 +62,7 @@ const __moduleDir = path.dirname(fileURLToPath(import.meta.url));
  */
 async function fetchOHLCSeries(
     ticker: string
-): Promise<{ closes: number[]; highs: number[]; lows: number[]; volumes: number[]; dates: string[] } | null> {
+): Promise<{ opens: number[]; closes: number[]; highs: number[]; lows: number[]; volumes: number[]; dates: string[] } | null> {
     const url =
         `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}` +
         `?interval=1d&range=2y`;
@@ -81,6 +82,7 @@ async function fetchOHLCSeries(
                     timestamp?: number[];
                     indicators?: {
                         quote?: Array<{
+                            open?: (number | null)[];
                             close?: (number | null)[];
                             high?: (number | null)[];
                             low?: (number | null)[];
@@ -94,6 +96,7 @@ async function fetchOHLCSeries(
         const q = res?.indicators?.quote?.[0];
         const offset = res?.meta?.gmtoffset ?? 0;
         if (!q?.close) return null;
+        const opens: number[] = [];
         const closes: number[] = [];
         const highs: number[] = [];
         const lows: number[] = [];
@@ -104,6 +107,7 @@ async function fetchOHLCSeries(
             const h = q.high?.[i];
             const l = q.low?.[i];
             if (c == null || !Number.isFinite(c)) continue;
+            opens.push(q.open?.[i] ?? c);
             closes.push(c);
             highs.push(h ?? c);
             lows.push(l ?? c);
@@ -111,7 +115,7 @@ async function fetchOHLCSeries(
             const ts = res?.timestamp?.[i];
             dates.push(ts == null ? '' : new Date((ts + offset) * 1000).toISOString().slice(0, 10));
         }
-        return { closes, highs, lows, volumes, dates };
+        return { opens, closes, highs, lows, volumes, dates };
     } catch {
         return null;
     }
@@ -324,6 +328,15 @@ async function main(): Promise<void> {
             logger.info(`📊 Dashboard rows → ${dashFile}`);
         } catch (e) {
             logger.warn(`⚠️ dashboard rows emit failed: ${(e as Error).message}`);
+        }
+
+        // Daily candles for the dashboard's own chart. Display only.
+        try {
+            const tickersShown = rowsFromLeanResult(scanDate, result as never).map((r) => r.ticker);
+            const n = writeSignalSeries(scanDate, tickersShown, ohlcByTicker, path.join(__moduleDir, '..', 'results'));
+            logger.info(`🕯️ Chart series → ${n} tickers`);
+        } catch (e) {
+            logger.warn(`⚠️ chart series emit failed: ${(e as Error).message}`);
         }
 
         // The daily Lean report is no longer sent to Telegram (2026-12-04): everything

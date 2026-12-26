@@ -1133,6 +1133,13 @@ td.col-score {
 ═══════════════════════════════════════════════ */
 .deepdive--wide { width: min(460px, 100vw); }
 
+.dd-chart { margin-bottom: 16px; }
+.dd-chart-canvas { height: 280px; }
+.dd-chart-canvas canvas { width: 100%; height: 100%; display: block; }
+.dd-chart--empty { padding: 14px; font-size: 13px; color: #93a7c6; text-align: center; border: 1px dashed rgba(147, 167, 198, 0.35); }
+.dd-chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; font-size: 11px; color: #93a7c6; }
+.dd-chart-legend i { display: inline-block; width: 10px; height: 3px; margin-inline-end: 4px; vertical-align: 2px; }
+
 .th-loading {
   display: flex;
   align-items: center;

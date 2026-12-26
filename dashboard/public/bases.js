@@ -226,7 +226,11 @@
     }
   }
 
+  let latestRequest = 0;
+
   async function fetchBases(date) {
+    latestRequest += 1;
+    const request = latestRequest;
     const el = root();
     el.setAttribute('aria-busy', 'true');
     try {
@@ -234,8 +238,10 @@
       const resp = await fetch(url);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
+      const series = await fetchAllSeries(data.asof);
+      if (request !== latestRequest) return; // a newer date was chosen meanwhile
       currentDate = data.asof;
-      seriesByTicker = await fetchAllSeries(data.asof);
+      seriesByTicker = series;
       render(data);
       loaded = true;
     } catch (e) {
@@ -432,7 +438,12 @@
     }
   }
 
-  window.loadBases = function loadBases() {
-    if (!loaded) fetchBases(currentDate);
+  /* upTo = the date chosen at the top of the page. The picker inside the tab still overrides it
+   * until the top date changes. */
+  let followed;
+  window.loadBases = function loadBases(upTo) {
+    if (loaded && upTo === followed) return;
+    followed = upTo;
+    fetchBases(upTo);
   };
 })();

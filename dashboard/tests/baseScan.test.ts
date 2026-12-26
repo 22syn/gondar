@@ -21,9 +21,11 @@ describe('base-scan queries', () => {
 
 describe('pickDate', () => {
   const dates = ['2026-12-05', '2026-11-28'];
-  it('uses a requested date only if it exists', () => {
+  it('takes the latest scan on or before the requested date', () => {
     expect(pickDate('2026-11-28', dates)).toBe('2026-11-28');
-    expect(pickDate('2026-01-01', dates)).toBe('2026-12-05');
+    expect(pickDate('2026-12-03', dates)).toBe('2026-11-28');
+    expect(pickDate('2026-12-31', dates)).toBe('2026-12-05');
+    expect(pickDate('2026-01-01', dates)).toBe('2026-11-28');
   });
   it('rejects malformed input and falls back to the latest', () => {
     expect(isValidDate("2026-12-05' OR '1'='1")).toBe(false);
