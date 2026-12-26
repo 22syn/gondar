@@ -149,12 +149,12 @@ button { font-family: inherit; }
   gap: 8px;
 }
 
-/* XSHEVA ribbon glyph — the one place the accent is drawn as a stroke. */
-.brand-mark {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  color: var(--xsh-primary);
+/* XSHEVA logo — X7 mark + SHEVA. Letters inherit the text colour; the 7 stays brand orange. */
+.brand-logo {
+  height: 13px;
+  width: auto;
+  display: block;
+  color: var(--text);
 }
 
 /* Wordmark is always all-caps, heavy, tight-tracked. */
@@ -169,6 +169,8 @@ button { font-family: inherit; }
 
 /* Endorsement line — the product is Gondar, the house is XSHEVA. */
 .brand-by {
+  display: flex;
+  align-items: center;
   font-family: var(--xsh-font-display);
   font-size: var(--fs-xs);
   font-weight: 500;
