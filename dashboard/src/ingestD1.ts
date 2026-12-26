@@ -67,6 +67,10 @@ async function runBatch(batch: Batch, cfg: D1Config): Promise<void> {
  * no-ops on every run after the first.
  */
 export async function ensureSchema(cfg: D1Config): Promise<void> {
+  await runBatch({
+    sql: 'CREATE TABLE IF NOT EXISTS signal_series (ticker TEXT PRIMARY KEY, last_date TEXT NOT NULL, series TEXT NOT NULL)',
+    params: [],
+  }, cfg);
   try {
     await runBatch({ sql: 'ALTER TABLE lean_signals ADD COLUMN ingested_at TEXT', params: [] }, cfg);
   } catch (e) {
@@ -96,6 +100,25 @@ export async function ensureSchema(cfg: D1Config): Promise<void> {
   } catch (e) {
     if (!/duplicate column/i.test((e as Error).message)) throw e;
   }
+}
+
+export interface SeriesEntry {
+  ticker: string; d: string[]; o: number[]; h: number[]; l: number[]; c: number[]; v: number[];
+}
+
+/** One row per ticker. An older run (a re-ingested past day) never overwrites a newer series. */
+export function buildSeriesBatch(entry: SeriesEntry): Batch {
+  const { ticker, ...series } = entry;
+  return {
+    sql: 'INSERT INTO signal_series (ticker,last_date,series) VALUES (?,?,?) '
+      + 'ON CONFLICT(ticker) DO UPDATE SET last_date=excluded.last_date, series=excluded.series '
+      + 'WHERE excluded.last_date >= signal_series.last_date',
+    params: [ticker, series.d[series.d.length - 1], JSON.stringify(series)],
+  };
+}
+
+export async function ingestSeries(entries: SeriesEntry[], cfg: D1Config): Promise<void> {
+  for (const e of entries) await runBatch(buildSeriesBatch(e), cfg);
 }
 
 export async function ingestRows(rows: Row[], cfg: D1Config, ingestedAt?: string): Promise<void> {

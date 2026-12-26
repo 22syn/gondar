@@ -1196,6 +1196,7 @@ function openDeepDive(r, opener = null) {
     <div class="dd-ticker">${esc(r.ticker || '')} ${streakNote}</div>
     <div class="dd-sub">${esc(r.sector || '')} · ${esc(r.region || '')}</div>
     <div class="dd-badges">${signalBadgesHTML(r)}</div>
+    <div class="dd-chart" id="dd-chart"></div>
     <div class="dd-grid">${gridHTML}</div>
     ${scoreBreakdownHTML(r)}
     <button type="button" class="dd-history-btn" data-ticker="${esc(r.ticker || '')}">
@@ -1203,7 +1204,9 @@ function openDeepDive(r, opener = null) {
     </button>
     <a class="dd-tv-link" href="${tvUrl}" target="_blank" rel="noopener noreferrer">
       פתח ב-TradingView ↗
-    </a>`, false, opener);
+    </a>`, true, opener);
+
+  window.mountSignalChart?.($('#dd-chart'), r.ticker, r.scan_date || selectedDate);
 
   const histBtn = $('#deepdive').querySelector('.dd-history-btn');
   if (histBtn) histBtn.addEventListener('click', () => openTickerHistory(histBtn.dataset.ticker));
@@ -1562,6 +1565,9 @@ async function selectDay(date) {
   // Update nav button states
   updateNavButtons();
 
+  // The bases tab follows the top date: the latest weekly scan on or before it.
+  if (!$('#view-bases').hidden) window.loadBases?.(date);
+
   showState('טוען…');
   try {
     const d = encodeURIComponent(date);
@@ -1745,7 +1751,7 @@ function switchTab(name) {
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
     view.hidden = !active;
   }
-  if (name === 'bases' && typeof window.loadBases === 'function') window.loadBases();
+  if (name === 'bases' && typeof window.loadBases === 'function') window.loadBases(selectedDate);
 }
 
 /* ─── Boot ────────────────────────────────────────────────────────────────── */

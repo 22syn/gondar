@@ -103,10 +103,10 @@ export function parseSeries(raw: string | null | undefined): BaseSeries | null {
   }
 }
 
-/** The chosen scan date: the requested one if it exists, otherwise the latest. */
+/** The latest scan on or before the requested date (the oldest one if all are newer); latest when none is asked. */
 export function pickDate(requested: string | null | undefined, dates: readonly string[]): string | undefined {
-  if (isValidDate(requested) && dates.includes(requested)) return requested;
-  return dates[0];
+  if (!isValidDate(requested)) return dates[0];
+  return dates.find((d) => d <= requested) ?? dates[dates.length - 1];
 }
 
 function parseSummary(raw: string | null | undefined): string[] {

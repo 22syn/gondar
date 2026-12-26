@@ -1,7 +1,7 @@
 // dashboard/scripts/seed.ts
 import fs from 'node:fs';
 import path from 'node:path';
-import { ensureSchema, ingestRows, type Row } from '../src/ingestD1.js';
+import { ensureSchema, ingestRows, ingestSeries, type Row, type SeriesEntry } from '../src/ingestD1.js';
 
 const RESULTS = process.argv[2] ?? path.resolve('../results');
 const cfg = {
@@ -25,3 +25,14 @@ for (const f of files) {
   console.log(`✓ ${f}: ${rows.length} rows`);
 }
 console.log(`Seeded ${total} rows from ${files.length} days`);
+
+// Chart candles are display only: a failure here must not hide that the rows above were ingested.
+for (const f of fs.readdirSync(RESULTS).filter((n) => /^series-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort()) {
+  try {
+    const entries = JSON.parse(fs.readFileSync(path.join(RESULTS, f), 'utf8')) as SeriesEntry[];
+    await ingestSeries(entries, cfg);
+    console.log(`✓ ${f}: ${entries.length} series`);
+  } catch (e) {
+    console.warn(`::warning::chart series ingest failed for ${f}: ${(e as Error).message}`);
+  }
+}
