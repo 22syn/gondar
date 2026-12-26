@@ -51,6 +51,11 @@ async function fetchWithRetry(url: string, options: RequestInit): Promise<Respon
  * @param message - HTML formatted message
  */
 export async function sendTelegramMessage(message: string): Promise<void> {
+    if (process.env.TELEGRAM_ALERTS === 'off') {
+        logger.info('TELEGRAM_ALERTS=off, skipping send');
+        return;
+    }
+
     const { telegramBotToken, telegramChatId } = config;
 
     if (!telegramBotToken || !telegramChatId) {

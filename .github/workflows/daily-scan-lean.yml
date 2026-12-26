@@ -31,6 +31,10 @@ on:
         # duplicate report. Opt IN to notifying, don't opt out.
         default: true
 
+# Telegram is OFF (2026-12-26): alerts are read on the dashboard. Set to 'on' to restore.
+env:
+  TELEGRAM_ALERTS: 'off'
+
 jobs:
   scan:
     # NOTE: GitHub Actions only triggers scheduled workflows from the DEFAULT
@@ -160,7 +164,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Notify Telegram on failure
-        if: failure()
+        if: (failure()) && env.TELEGRAM_ALERTS != 'off'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

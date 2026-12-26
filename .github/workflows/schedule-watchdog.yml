@@ -25,6 +25,10 @@ permissions:
   actions: read
   contents: read
 
+# Telegram is OFF (2026-12-26): alerts are read on the dashboard. Set to 'on' to restore.
+env:
+  TELEGRAM_ALERTS: 'off'
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -130,7 +134,7 @@ jobs:
           fi
 
       - name: Alert on Telegram
-        if: steps.check.outputs.problems != ''
+        if: (steps.check.outputs.problems != '') && env.TELEGRAM_ALERTS != 'off'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_ENGINE_CHAT_ID }}

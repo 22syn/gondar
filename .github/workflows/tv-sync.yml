@@ -29,6 +29,10 @@ on:
   # Manual trigger for testing / catch-up runs.
   workflow_dispatch:
 
+# Telegram is OFF (2026-12-26): alerts are read on the dashboard. Set to 'on' to restore.
+env:
+  TELEGRAM_ALERTS: 'off'
+
 jobs:
   tv-sync:
     # Only run when the upstream scan succeeded (skip on failure/cancel).
@@ -202,7 +206,7 @@ jobs:
         run: python3 scripts/push_tv_state_d1.py results/tv-state.json
 
       - name: Notify Telegram on failure
-        if: failure()
+        if: (failure()) && env.TELEGRAM_ALERTS != 'off'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
