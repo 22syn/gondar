@@ -51,21 +51,21 @@
     "dotenv": "^17.4.2",
     "googleapis": "^176.0.0",
     "p-limit": "^7.3.3",
-    "trading-signals": "^8.4.0"
+    "trading-signals": "^8.4.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/jest": "^30.0.0",
-    "@types/node": "^26.6.6",
-    "@typescript-eslint/eslint-plugin": "^8.73.0",
+    "@types/node": "^26.6.12",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@typescript-eslint/parser": "^8.54.0",
-    "eslint": "^10.15.0",
-    "globals": "^17.14.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "jest": "^30.5.2",
-    "playwright": "^1.65.1",
-    "prettier": "^3.10.1",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
     "ts-jest": "^29.4.15",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3"
   },
   "engines": {
