@@ -1,5 +1,5 @@
 /**
- * Merge symbols into the radar universe Google Sheet (columns Symbol | Sector) via the
+ * Merge symbols into the radar universe Google Sheet (columns Symbol | Sector | Status, plus a SubSector column) via the
  * Sheets API. Appends symbols not already present and refreshes the Sector column so each
  * symbol matches the name of the source watchlist it belongs to today. Never deletes rows;
  * symbols that appear in no source watchlist keep their existing sector untouched. The
@@ -17,6 +17,8 @@ import type { sheets_v4 } from 'googleapis';
 export interface UniverseRow {
     symbol: string;
     sector: string;
+    /** Section inside the source watchlist; '' when it has none. */
+    subSector?: string;
 }
 
 export interface SectorUpdate {
@@ -31,7 +33,13 @@ export interface MergeResult {
     added: UniverseRow[];
     updated: SectorUpdate[];
     alreadyPresent: number;
+    subSectorUpdates: SectorUpdate[];
+    /** True when the sheet has no header row, so sub-sectors were left unwritten. */
+    subSectorBlocked: boolean;
 }
+
+/** Sub-sector column header. Column C is the Status the scanners read — never write there. */
+export const SUB_SECTOR_HEADER = 'SubSector';
 
 interface ServiceAccount {
     client_email: string;
@@ -110,11 +118,66 @@ export function planSectorUpdates(grid: string[][], rows: UniverseRow[]): Sector
     return updates;
 }
 
+const hasHeader = (grid: string[][]): boolean =>
+    (grid[0]?.[0] ?? '').trim().toLowerCase() === 'symbol';
+
+/**
+ * Pure: the 0-based column that holds sub-sectors — the one headed SubSector, else the
+ * first column from D on with no header and no data. A sheet without a header row gets -1.
+ */
+export function subSectorColumn(grid: string[][]): number {
+    const FIRST = 3; // A=Symbol, B=Sector, C=Status (read by the scanners)
+    if (grid.length === 0) return FIRST;
+    if (!hasHeader(grid)) return -1;
+    const own = grid[0].findIndex((h) => (h ?? '').trim() === SUB_SECTOR_HEADER);
+    if (own >= FIRST) return own;
+    let col = FIRST;
+    while (grid.some((row) => (row?.[col] ?? '').trim())) col++;
+    return col;
+}
+
+/** Pure: 0 → A, 25 → Z, 26 → AA. */
+export function columnLetter(index: number): string {
+    const head = index >= 26 ? columnLetter(Math.floor(index / 26) - 1) : '';
+    return head + String.fromCharCode(65 + (index % 26));
+}
+
+/**
+ * Pure: plan sub-sector rewrites so every sheet row whose symbol appears in `rows` carries
+ * its current section (cleared when it no longer sits in one). Other rows are untouched.
+ */
+export function planSubSectorUpdates(
+    grid: string[][],
+    rows: UniverseRow[],
+    col: number,
+): SectorUpdate[] {
+    const desired = new Map<string, string>();
+    for (const r of rows) {
+        const key = r.symbol.toUpperCase();
+        if (!desired.has(key)) desired.set(key, (r.subSector ?? '').trim());
+    }
+
+    const updates: SectorUpdate[] = [];
+    for (let i = hasHeader(grid) ? 1 : 0; i < grid.length; i++) {
+        const symbol = (grid[i]?.[0] ?? '').trim();
+        const to = desired.get(symbol.toUpperCase());
+        if (!symbol || to === undefined) continue;
+        const from = (grid[i]?.[col] ?? '').trim();
+        if (from === to) continue;
+        updates.push({ rowNumber: i + 1, symbol, from, to });
+    }
+    return updates;
+}
+
 /**
  * Append the symbols not already in the first tab and align the Sector column of existing
  * rows to the current source watchlists. Never clears or deletes rows.
  */
-export async function mergeUniverseSheet(sheetId: string, rows: UniverseRow[]): Promise<MergeResult> {
+export async function mergeUniverseSheet(
+    sheetId: string,
+    rows: UniverseRow[],
+    { dryRun = false }: { dryRun?: boolean } = {},
+): Promise<MergeResult> {
     const api = await client();
     const meta = await api.spreadsheets.get({ spreadsheetId: sheetId });
     const firstTab = meta.data.sheets?.[0]?.properties?.title;
@@ -122,40 +185,59 @@ export async function mergeUniverseSheet(sheetId: string, rows: UniverseRow[]): 
 
     const existingRes = await api.spreadsheets.values.get({
         spreadsheetId: sheetId,
-        range: `'${firstTab}'!A:B`,
+        range: `'${firstTab}'!A:Z`,
     });
     const grid = (existingRes.data.values ?? []) as string[][];
     const existing = existingSymbolSet(grid);
     const sheetEmpty = grid.length === 0;
 
     const updated = planSectorUpdates(grid, rows);
-    if (updated.length > 0) {
+    const col = subSectorColumn(grid);
+    const subSectorBlocked = col < 0;
+    const subSectorUpdates = subSectorBlocked ? [] : planSubSectorUpdates(grid, rows, col);
+    const letter = subSectorBlocked ? '' : columnLetter(col);
+    const added = selectNewRows(existing, rows);
+    const result: MergeResult = {
+        added,
+        updated,
+        alreadyPresent: rows.length - added.length,
+        subSectorUpdates,
+        subSectorBlocked,
+    };
+    if (dryRun) return result;
+
+    const data = [
+        ...updated.map((u) => ({ range: `'${firstTab}'!B${u.rowNumber}`, values: [[u.to]] })),
+        ...subSectorUpdates.map((u) => ({ range: `'${firstTab}'!${letter}${u.rowNumber}`, values: [[u.to]] })),
+    ];
+    if (!subSectorBlocked && hasHeader(grid) && (grid[0]?.[col] ?? '').trim() !== SUB_SECTOR_HEADER) {
+        data.push({ range: `'${firstTab}'!${letter}1`, values: [[SUB_SECTOR_HEADER]] });
+    }
+    if (data.length > 0) {
         await api.spreadsheets.values.batchUpdate({
             spreadsheetId: sheetId,
-            requestBody: {
-                valueInputOption: 'RAW',
-                data: updated.map((u) => ({
-                    range: `'${firstTab}'!B${u.rowNumber}`,
-                    values: [[u.to]],
-                })),
-            },
+            requestBody: { valueInputOption: 'RAW', data },
         });
     }
 
-    const added = selectNewRows(existing, rows);
-    if (added.length === 0) {
-        return { added: [], updated, alreadyPresent: rows.length };
-    }
+    if (added.length === 0) return result;
 
-    const values = added.map((r) => [r.symbol, r.sector]);
-    if (sheetEmpty) values.unshift(['Symbol', 'Sector']); // seed header on a blank sheet
+    // Status (C) and any columns between it and the sub-sector stay empty on a new row.
+    const values = added.map((r) => {
+        const row = [r.symbol, r.sector];
+        if (subSectorBlocked) return row;
+        while (row.length < col) row.push('');
+        row.push(r.subSector ?? '');
+        return row;
+    });
+    if (sheetEmpty) values.unshift(['Symbol', 'Sector', 'Status', SUB_SECTOR_HEADER]); // seed header on a blank sheet
 
     await api.spreadsheets.values.append({
         spreadsheetId: sheetId,
-        range: `'${firstTab}'!A:B`,
+        range: `'${firstTab}'!A:Z`,
         valueInputOption: 'RAW',
         insertDataOption: 'INSERT_ROWS',
         requestBody: { values },
     });
-    return { added, updated, alreadyPresent: rows.length - added.length };
+    return result;
 }

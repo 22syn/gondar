@@ -5,8 +5,17 @@
  */
 import logger from '../utils/logger.js';
 
-/** Parse the `symbols` array out of a shared-watchlist page's HTML. */
-export function extractSymbols(html: string): string[] {
+/** Invisible formatting characters TradingView puts around section titles. */
+const INVISIBLE_CHARS = /[\u200B-\u200F\u2060-\u2064\uFEFF]/g;
+
+export interface WatchlistEntry {
+    symbol: string;
+    /** Title of the "###" section the symbol sits under; '' when it is above the first one. */
+    section: string;
+}
+
+/** Parse the `symbols` array out of a shared-watchlist page's HTML, keeping each symbol's section. */
+export function extractEntries(html: string): WatchlistEntry[] {
     const key = html.indexOf('"symbols":[');
     if (key === -1) {
         throw new Error(
@@ -29,10 +38,20 @@ export function extractSymbols(html: string): string[] {
     }
     if (end === -1) throw new Error('shared watchlist: malformed symbols array');
     const arr = JSON.parse(html.slice(start, end + 1)) as unknown[];
-    // Keep EXCHANGE:SYMBOL rows; drop section headers ("###...") and non-strings.
-    return arr.filter(
-        (s): s is string => typeof s === 'string' && s.includes(':') && !s.startsWith('###'),
-    );
+    // "###Title" rows open a section; EXCHANGE:SYMBOL rows are the members. Drop the rest.
+    const entries: WatchlistEntry[] = [];
+    let section = '';
+    for (const s of arr) {
+        if (typeof s !== 'string') continue;
+        if (s.startsWith('###')) section = s.slice(3).replace(INVISIBLE_CHARS, '').trim();
+        else if (s.includes(':')) entries.push({ symbol: s, section });
+    }
+    return entries;
+}
+
+/** Just the EXCHANGE:SYMBOL strings of a shared-watchlist page. */
+export function extractSymbols(html: string): string[] {
+    return extractEntries(html).map((e) => e.symbol);
 }
 
 /** Parse the watchlist's own name from the page HTML (used as the default sector). */
@@ -49,6 +68,7 @@ export function extractName(html: string): string | null {
 export interface SharedWatchlist {
     name: string | null;
     symbols: string[];
+    entries: WatchlistEntry[];
 }
 
 /**
@@ -135,5 +155,6 @@ export async function fetchSharedWatchlist(url: string): Promise<string[]> {
 /** Fetch a shared watchlist URL and return both its name and symbols. */
 export async function fetchSharedWatchlistDetailed(url: string): Promise<SharedWatchlist> {
     const html = await fetchHtml(url);
-    return { name: extractName(html), symbols: extractSymbols(html) };
+    const entries = extractEntries(html);
+    return { name: extractName(html), symbols: entries.map((e) => e.symbol), entries };
 }
