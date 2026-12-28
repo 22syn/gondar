@@ -15,6 +15,7 @@ import {
     loadWatchlist,
     validateConfig,
     getSectorForTicker,
+    getSubSectors,
 } from './config/index.js';
 import { fetchAllStocksAsOfDate, fetchSpy63dReturn, fetchMarketRegime, normalizePriceUnitJumps } from './services/marketData.js';
 import { applyRSPercentile } from './utils/rsPercentile.js';
@@ -50,6 +51,7 @@ import { weinsteinStage } from './utils/weinsteinStage.js';
 import { techTags } from './utils/techTags.js';
 import { writeLeanSnapshot } from './utils/snapshotWriter.js';
 import { calculateSMA, calculateWilliamsR } from './utils/technicalAnalysis.js';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -328,6 +330,15 @@ async function main(): Promise<void> {
             logger.info(`📊 Dashboard rows → ${dashFile}`);
         } catch (e) {
             logger.warn(`⚠️ dashboard rows emit failed: ${(e as Error).message}`);
+        }
+
+        // Ticker → sub-sector map for the dashboard. Display only.
+        try {
+            const resultsDir = path.join(__moduleDir, '..', 'results');
+            mkdirSync(resultsDir, { recursive: true });
+            writeFileSync(path.join(resultsDir, 'subsectors.json'), JSON.stringify(getSubSectors()));
+        } catch (e) {
+            logger.warn(`⚠️ sub-sector map emit failed: ${(e as Error).message}`);
         }
 
         // Daily candles for the dashboard's own chart. Display only.

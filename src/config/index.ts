@@ -113,6 +113,7 @@ export interface TickerConfig {
     symbol: string;
     sector: string;
     description?: string;
+    subSector?: string;
 }
 
 // Internal cache set by fetchAndCacheWatchlist(); must be called before loadWatchlist()
@@ -194,6 +195,7 @@ export function isIndex(symbol: string): boolean {
  * - First row: treated as header if it looks like "Symbol" / "Sector" (case-insensitive), then skipped
  * - Column A: symbol (required); empty rows skipped
  * - Column B: sector (optional); default "Other" if empty
+ * - Column headed "SubSector" (any position): optional
  * - Indices: detected and skipped (reported in Telegram, not sent to Jules)
  */
 export function parseWatchlistCsv(csv: string): ParseWatchlistResult {
@@ -215,6 +217,7 @@ export function parseWatchlistCsv(csv: string): ParseWatchlistResult {
     };
 
     const startIndex = rows.length > 0 && isHeaderRow(rows[0]) ? 1 : 0;
+    const subCol = startIndex === 1 ? rows[0].findIndex((c) => c.toLowerCase() === 'subsector') : -1;
     const tickers: TickerConfig[] = [];
     const invalidSkipped: string[] = [];
     const indexSkipped: string[] = [];
@@ -246,7 +249,8 @@ export function parseWatchlistCsv(csv: string): ParseWatchlistResult {
             continue;
         }
         const sector = (cells[1] || '').trim() || 'Other';
-        tickers.push({ symbol, sector });
+        const subSector = subCol >= 0 ? (cells[subCol] || '').trim() : '';
+        tickers.push(subSector ? { symbol, sector, subSector } : { symbol, sector });
     }
 
     if (tickers.length === 0) {
@@ -327,6 +331,19 @@ export function loadWatchlist(): string[] {
 export function getSectorForTicker(symbol: string): string {
     getTickers(); // builds sectorMap if needed
     return sectorMap!.get(symbol.toUpperCase()) ?? 'Other';
+}
+
+/** Upper-cased ticker → sub-sector, only for rows that have one. First row wins, as in loadWatchlist(). */
+export function getSubSectors(): Record<string, string> {
+    const out = new Map<string, string>();
+    const seen = new Set<string>();
+    for (const t of getTickers()) {
+        const key = t.symbol.toUpperCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (t.subSector) out.set(key, t.subSector);
+    }
+    return Object.fromEntries(out);
 }
 
 /**

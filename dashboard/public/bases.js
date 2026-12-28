@@ -76,7 +76,9 @@
     return `<tr class="bs-row" tabindex="0" data-tk="${esc(r.ticker)}" title="לחץ לגרף ופרטים">`
       + `<td class="bs-score">${num(r.score, 0)}</td>`
       + `<td class="bs-tk">${ltr(r.ticker)}${nameLine(r.ticker)}</td>`
-      + `<td class="bs-left">${esc(r.sector || '—')}</td>`
+      + `<td class="bs-left">${esc(r.sector || '—')}`
+      + (window.subSectorOf(r.ticker) ? `<span class="sub-sector">${esc(window.subSectorOf(r.ticker))}</span>` : '')
+      + '</td>'
       + `<td>${ltr(num(r.close))}</td>`
       + `<td>${ltr(num(r.pivot))}</td>`
       + `<td class="${distClass(r.dist_pct)}">${ltr(pct(r.dist_pct, true))}</td>`
@@ -239,6 +241,7 @@
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
       const series = await fetchAllSeries(data.asof);
+      await window.subSectorsReady;
       if (request !== latestRequest) return; // a newer date was chosen meanwhile
       currentDate = data.asof;
       seriesByTicker = series;
@@ -410,7 +413,7 @@
     m.id = 'bs-modal';
     m.className = 'bs-modal-overlay';
     m.innerHTML = '<div class="bs-modal" role="dialog" aria-modal="true" aria-labelledby="bs-modal-title">'
-      + `<div class="bs-modal-head"><h2 id="bs-modal-title" class="bs-h2">${ltr(r.ticker)} <span class="bs-count">${esc(r.sector || '')}</span></h2>`
+      + `<div class="bs-modal-head"><h2 id="bs-modal-title" class="bs-h2">${ltr(r.ticker)} <span class="bs-count">${esc([r.sector, window.subSectorOf(r.ticker)].filter(Boolean).join(' · '))}</span></h2>`
       + '<button type="button" class="bs-close" aria-label="סגור">✕</button></div>'
       + '<div class="bs-modal-body"><div><div class="bs-chart-box" dir="ltr"><canvas id="bs-chart" role="img" aria-label="גרף שבועי"></canvas></div>'
       + LEGEND + '</div>'

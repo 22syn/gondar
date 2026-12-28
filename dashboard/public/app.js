@@ -871,6 +871,9 @@ function renderTable() {
           // which (unlike the ticker in column A) gets no validateTicker gate,
           // so it is the one attacker-controllable string that reaches the DOM.
           inner = esc((r.sector || '').slice(0, 22)); // truncate long sector names
+          if (window.subSectorOf(r.ticker)) {
+            inner += `<span class="sub-sector">${esc(window.subSectorOf(r.ticker))}</span>`; // sheet text too
+          }
           break;
         case 'signals':
           inner = signalBadgesHTML(r);
@@ -1194,7 +1197,7 @@ function openDeepDive(r, opener = null) {
     <button class="btn-close" id="btn-close-dd" aria-label="סגור פאנל">${iconHTML('close')}</button>
     ${gradBanner}
     <div class="dd-ticker">${esc(r.ticker || '')} ${streakNote}</div>
-    <div class="dd-sub">${esc(r.sector || '')} · ${esc(r.region || '')}</div>
+    <div class="dd-sub">${esc([r.sector, window.subSectorOf(r.ticker), r.region].filter(Boolean).join(' · '))}</div>
     <div class="dd-badges">${signalBadgesHTML(r)}</div>
     <div class="dd-chart" id="dd-chart"></div>
     <div class="dd-grid">${gridHTML}</div>
@@ -1384,7 +1387,7 @@ function tickerHistoryHTML(h) {
   const tvUrl = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(h.ticker.replace(/\./g, '-'))}`;
 
   return `${head}
-    <div class="dd-sub">${esc(latest.sector || '')}${latest.sector && latest.region ? ' · ' : ''}${esc(latest.region || '')}</div>
+    <div class="dd-sub">${esc([latest.sector, window.subSectorOf(h.ticker), latest.region].filter(Boolean).join(' · '))}</div>
 
     <div class="th-headline">
       <div class="th-headline-label">${iconHTML('event_available')}הופיעה לאחרונה</div>
@@ -1580,6 +1583,7 @@ async function selectDay(date) {
     allRows = [];
   }
 
+  await window.subSectorsReady; // never rejects; labels must be there on the first draw
   renderCards();
   renderChart();
   renderTable();

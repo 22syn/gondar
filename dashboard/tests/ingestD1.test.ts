@@ -1,5 +1,5 @@
 // dashboard/tests/ingestD1.test.ts
-import { buildUpsertBatches, buildDeleteBatches } from '../src/ingestD1.js';
+import { buildUpsertBatches, buildDeleteBatches, buildSubSectorBatches } from '../src/ingestD1.js';
 
 const STAMP = '2026-07-07T23:45:00.000Z';
 
@@ -82,5 +82,18 @@ describe('buildDeleteBatches', () => {
   });
   it('returns no batches for empty input', () => {
     expect(buildDeleteBatches([])).toHaveLength(0);
+  });
+});
+
+describe('buildSubSectorBatches', () => {
+  it('writes nothing for an empty map, so the old labels stay', () => {
+    expect(buildSubSectorBatches({})).toEqual([]);
+  });
+
+  it('replaces the table in batches under the parameter cap', () => {
+    const map = Object.fromEntries(Array.from({ length: 95 }, (_, i) => [`T${i}`, 'IT']));
+    const batches = buildSubSectorBatches(map);
+    expect(batches[0].sql).toBe('DELETE FROM ticker_meta');
+    expect(batches.slice(1).map((b) => b.params.length)).toEqual([80, 80, 30]);
   });
 });
