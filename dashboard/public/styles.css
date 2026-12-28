@@ -737,6 +737,9 @@ td.col-sector {
   color: var(--muted);
 }
 
+/* Second line under the sector, in both the signals and bases tables. */
+.sub-sector { display: block; font-size: 0.70rem; opacity: 0.75; }
+
 td.col-signals { text-align: start; white-space: nowrap; }
 
 /* ═══════════════════════════════════════════════

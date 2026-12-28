@@ -68,6 +68,10 @@ async function runBatch(batch: Batch, cfg: D1Config): Promise<void> {
  */
 export async function ensureSchema(cfg: D1Config): Promise<void> {
   await runBatch({
+    sql: 'CREATE TABLE IF NOT EXISTS ticker_meta (ticker TEXT PRIMARY KEY, sub_sector TEXT NOT NULL)',
+    params: [],
+  }, cfg);
+  await runBatch({
     sql: 'CREATE TABLE IF NOT EXISTS signal_series (ticker TEXT PRIMARY KEY, last_date TEXT NOT NULL, series TEXT NOT NULL)',
     params: [],
   }, cfg);
@@ -100,6 +104,29 @@ export async function ensureSchema(cfg: D1Config): Promise<void> {
   } catch (e) {
     if (!/duplicate column/i.test((e as Error).message)) throw e;
   }
+}
+
+/**
+ * Full replace of ticker → sub-sector, so a name moved or removed in the sheet
+ * does not keep a stale value. An empty map (no column, older sheet) changes
+ * nothing. 40 rows × 2 params stays under D1's 100-parameter cap.
+ */
+export function buildSubSectorBatches(map: Record<string, string>, batchSize = 40): Batch[] {
+  const entries = Object.entries(map);
+  if (entries.length === 0) return [];
+  const batches: Batch[] = [{ sql: 'DELETE FROM ticker_meta', params: [] }];
+  for (let i = 0; i < entries.length; i += batchSize) {
+    const slice = entries.slice(i, i + batchSize);
+    batches.push({
+      sql: `INSERT OR REPLACE INTO ticker_meta (ticker,sub_sector) VALUES ${slice.map(() => '(?,?)').join(',')}`,
+      params: slice.flat(),
+    });
+  }
+  return batches;
+}
+
+export async function ingestSubSectors(map: Record<string, string>, cfg: D1Config): Promise<void> {
+  for (const batch of buildSubSectorBatches(map)) await runBatch(batch, cfg);
 }
 
 export interface SeriesEntry {

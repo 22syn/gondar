@@ -88,3 +88,9 @@ CREATE TABLE IF NOT EXISTS tv_state (
   payload TEXT NOT NULL,
   ingested_at TEXT
 );
+
+-- Ticker → sub-sector, replaced by every scan. Display only; applies to every date.
+CREATE TABLE IF NOT EXISTS ticker_meta (
+  ticker TEXT PRIMARY KEY,
+  sub_sector TEXT NOT NULL
+);

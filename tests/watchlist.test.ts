@@ -262,3 +262,18 @@ describe('fetchAndCacheWatchlist', () => {
         jest.resetModules();
     });
 });
+
+describe('parseWatchlistCsv SubSector column', () => {
+    it('reads it by header name, wherever it sits', () => {
+        const csv = 'Symbol,Sector,Status,Date,SubSector\nNVDA,Semiconductor,,,SEMI - CAP\nAAPL,Software,,,';
+        expect(parseWatchlistCsv(csv).tickers).toEqual([
+            { symbol: 'NVDA', sector: 'Semiconductor', subSector: 'SEMI - CAP' },
+            { symbol: 'AAPL', sector: 'Software' },
+        ]);
+    });
+
+    it('ignores extra columns when there is no SubSector header', () => {
+        const csv = 'Symbol,Sector,Status,Date\nNVDA,Semiconductor,,x';
+        expect(parseWatchlistCsv(csv).tickers).toEqual([{ symbol: 'NVDA', sector: 'Semiconductor' }]);
+    });
+});
