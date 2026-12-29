@@ -30,9 +30,10 @@ for d in /bin /sbin /lib /lib32 /lib64; do
 done
 for d in ${RO[@]+"${RO[@]}"}; do
   ro "$d"
-  # Node outside /usr: only its binary and npm are mounted, so the npm command is linked here.
+  # Node outside /usr: only its binary and npm are mounted, so the npm and npx commands are linked here.
   case "$d" in
-    */lib/node_modules/npm) ln -s ../lib/node_modules/npm/bin/npm-cli.js "$R${d%/lib/node_modules/npm}/bin/npm" || stop "cannot link npm" ;;
+    */lib/node_modules/npm) ln -s ../lib/node_modules/npm/bin/npm-cli.js "$R${d%/lib/node_modules/npm}/bin/npm" || stop "cannot link npm"
+      ln -s ../lib/node_modules/npm/bin/npx-cli.js "$R${d%/lib/node_modules/npm}/bin/npx" || stop "cannot link npx" ;;
   esac
 done
 
