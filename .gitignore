@@ -23,7 +23,9 @@ watchlist-sources.json
 # but exclude user-specific settings and the local cache.
 .claude/settings.local.json
 .claude/cache/
-.claude/skills/
+# Local skills stay out of git; verify is shared with cloud sessions.
+.claude/skills/*
+!.claude/skills/verify/
 *.code-workspace
 
 # OS files
