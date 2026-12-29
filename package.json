@@ -49,7 +49,7 @@
   "license": "MIT",
   "dependencies": {
     "dotenv": "^17.4.2",
-    "googleapis": "^176.0.0",
+    "googleapis": "^191.0.0",
     "p-limit": "^7.3.3",
     "trading-signals": "^8.4.1"
   },
