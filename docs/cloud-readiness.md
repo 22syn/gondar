@@ -39,9 +39,13 @@ Push to `main` or `stable` also runs Branch Drift, and CI for `main`. Deploy, sc
 
 ## Tested
 
-The last run of each, and the commit it ran on, are recorded in the pull request or hand-off that introduced this file. Both used the same scripts:
+On commit `fbc6f40` (later commits change documentation only):
 
-- macOS (arm64, Node 24).
-- Linux: a local container, Node 22, `--privileged`, not the real cloud VM.
+| Where | Result |
+|---|---|
+| macOS (arm64, Node 24) | Full run, exit 0 |
+| Linux: own container, Ubuntu 24.04, arm64, Node 22, `--privileged` | **No full pass.** The sandbox checks, Jest (364) and the MCP tests (32) passed; `tsc` in the build step was killed by the Docker VM's out-of-memory killer (other containers filled it), and the run ended 2. Build, lint and the debt comparison have not run on Linux |
 
-Not tested: the real cloud VM, Node 20 (the version CI uses), a shallow clone.
+`tsc` alone needs about 1.5 GB here, so a Linux machine needs a few GB free. Deliberate breaks ran on macOS only: Jest, MCP tests, build, lint, new lint error, new type error and minimum count each ended 1; a test past its time limit and a change outside the covered paths ended 2.
+
+Not tested: the real cloud VM, x86_64, Node 20 (the version CI uses), a shallow clone.
