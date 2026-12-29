@@ -52,6 +52,7 @@ function loadSources(): Source[] {
 }
 
 async function main(): Promise<void> {
+    const dryRun = process.argv.includes('--dry-run');
     const sheetId = process.env.GOOGLE_SHEET_ID?.trim();
     if (!sheetId) throw new Error('GOOGLE_SHEET_ID is required (target universe sheet).');
 
@@ -66,15 +67,15 @@ async function main(): Promise<void> {
     for (const s of ordered) {
         const label = s.sector ?? s.shareUrl;
         try {
-            const { name, symbols: tvSymbols } = await fetchSharedWatchlistDetailed(s.shareUrl);
+            const { name, entries } = await fetchSharedWatchlistDetailed(s.shareUrl);
             const sector = s.sector ?? name ?? 'Other';
-            if (tvSymbols.length === 0) {
+            if (entries.length === 0) {
                 logger.warn(`${sector}: read 0 symbols — skipping this source (suspected fetch/parse miss)`);
                 failures++;
                 continue;
             }
             let added = 0;
-            for (const tv of tvSymbols) {
+            for (const { symbol: tv, section } of entries) {
                 const yahoo = tvToYahoo(tv);
                 if (!yahoo) {
                     skipped.push(`${tv} (${sector})`);
@@ -87,10 +88,10 @@ async function main(): Promise<void> {
                 const key = yahoo.toUpperCase();
                 if (seen.has(key)) continue; // first sector wins, mirrors loadWatchlist dedup
                 seen.add(key);
-                rows.push({ symbol: yahoo, sector });
+                rows.push({ symbol: yahoo, sector, subSector: section });
                 added++;
             }
-            logger.info(`${sector}: ${added} symbols (${tvSymbols.length} read)`);
+            logger.info(`${sector}: ${added} symbols (${entries.length} read)`);
         } catch (e) {
             logger.error(`${label}: ${(e as Error).message}`);
             failures++;
@@ -106,9 +107,17 @@ async function main(): Promise<void> {
         return;
     }
 
-    const { added, updated, alreadyPresent } = await mergeUniverseSheet(sheetId, rows);
+    const { added, updated, alreadyPresent, subSectorUpdates, subSectorBlocked } = await mergeUniverseSheet(
+        sheetId,
+        rows,
+        { dryRun },
+    );
+    if (subSectorBlocked) {
+        logger.warn('Sheet has no header row — sub-sectors were NOT written.');
+    }
     logger.info(
-        `Universe sheet merged: +${added.length} new, ${updated.length} sector updates, ` +
+        `${dryRun ? 'DRY RUN, nothing written. ' : ''}Universe sheet merged: ` +
+            `+${added.length} new, ${updated.length} sector updates, ${subSectorUpdates.length} sub-sector updates, ` +
             `${alreadyPresent} already present ` +
             `(from ${rows.length} resolved across ${sources.length - failures}/${sources.length} sources).`,
     );

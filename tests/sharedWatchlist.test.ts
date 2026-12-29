@@ -1,4 +1,4 @@
-import { extractSymbols, extractName, assertAllowedUrl } from '../src/services/sharedWatchlist';
+import { extractSymbols, extractEntries, extractName, assertAllowedUrl } from '../src/services/sharedWatchlist';
 
 const FIXTURE =
     '<script>window.initData = {"name":"Semis",' +
@@ -52,5 +52,17 @@ describe('assertAllowedUrl', () => {
 
     it('rejects a malformed URL', () => {
         expect(() => assertAllowedUrl('not a url')).toThrow(/invalid URL/i);
+    });
+});
+
+describe('extractEntries', () => {
+    it('tags each symbol with its section and strips invisible characters', () => {
+        const html = `"symbols":["NYSE:A","###\u2064CYBER","NASDAQ:B","NASDAQ:C","###IT","NYSE:D"]`;
+        expect(extractEntries(html)).toEqual([
+            { symbol: 'NYSE:A', section: '' },
+            { symbol: 'NASDAQ:B', section: 'CYBER' },
+            { symbol: 'NASDAQ:C', section: 'CYBER' },
+            { symbol: 'NYSE:D', section: 'IT' },
+        ]);
     });
 });

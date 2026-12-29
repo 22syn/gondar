@@ -1,4 +1,4 @@
-import { selectNewRows, existingSymbolSet, planSectorUpdates } from '../src/services/universeSheetWriter';
+import { selectNewRows, existingSymbolSet, planSectorUpdates, planSubSectorUpdates, subSectorColumn, columnLetter } from '../src/services/universeSheetWriter';
 
 describe('existingSymbolSet', () => {
     it('builds an uppercase set and skips the header row', () => {
@@ -82,6 +82,41 @@ describe('planSectorUpdates', () => {
         ];
         expect(planSectorUpdates(grid, rows)).toEqual([
             { rowNumber: 2, symbol: 'NVDA', from: 'AI - Chain', to: 'Semiconductor' },
+        ]);
+    });
+});
+
+describe('subSectorColumn', () => {
+    it('uses D when free, skips a column already in use, and finds its own header again', () => {
+        expect(subSectorColumn([])).toBe(3);
+        expect(subSectorColumn([['Symbol', 'Sector', 'Status'], ['NVDA', 'Semis']])).toBe(3);
+        expect(subSectorColumn([['Symbol', 'Sector', 'Status', 'Date'], ['NVDA', 'Semis']])).toBe(4);
+        expect(subSectorColumn([['Symbol', 'Sector'], ['NVDA', 'Semis', '', 'my note']])).toBe(4);
+        expect(subSectorColumn([['Symbol', 'Sector', 'Status', 'Date', 'SubSector']])).toBe(4);
+        expect(subSectorColumn([['NVDA', 'Semis']])).toBe(-1);
+    });
+
+    it('names columns by letter', () => {
+        expect([0, 4, 25, 26].map(columnLetter)).toEqual(['A', 'E', 'Z', 'AA']);
+    });
+});
+
+describe('planSubSectorUpdates', () => {
+    const grid = [
+        ['Symbol', 'Sector', 'Status', 'SubSector'],
+        ['NVDA', 'Semiconductor', '', ''],
+        ['amd', 'Semiconductor', 'disabled', 'OLD'],
+        ['MINE', 'Others', '', 'keep'],
+    ];
+
+    it('fills, clears and leaves unlisted symbols alone', () => {
+        const rows = [
+            { symbol: 'NVDA', sector: 'Semiconductor', subSector: 'SEMI - CAP' },
+            { symbol: 'AMD', sector: 'Semiconductor', subSector: '' },
+        ];
+        expect(planSubSectorUpdates(grid, rows, 3)).toEqual([
+            { rowNumber: 2, symbol: 'NVDA', from: '', to: 'SEMI - CAP' },
+            { rowNumber: 3, symbol: 'amd', from: 'OLD', to: '' },
         ]);
     });
 });

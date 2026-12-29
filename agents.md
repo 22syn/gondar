@@ -1,6 +1,6 @@
 # Smart Volume Radar — Agent Setup
 
-For Jules and other AI agents working on this repo.
+For Jules and other AI agents working on this repo. Commands, branches, traps and limits: `CLAUDE.md`.
 
 ## Quick Setup (Jules VM / CI)
 
@@ -25,7 +25,7 @@ npm run start   # or: npm run dev
 
 - **Entry:** `src/index.ts` — main orchestration
 - **Config:** `src/config/` — env, watchlist, validateConfig
-- **Services:** `src/services/` — marketData, rvolCalculator, newsService, telegramBot, llmSummary
+- **Services:** `src/services/` — marketData, rvolCalculator, telegramBot, llmSummary
 - **Standards:** See `docs/standards-for-ci.md`; no `console.log`, use `escapeHtml` for user/API content in Telegram HTML.
 
 ## Stack
@@ -34,10 +34,7 @@ Node.js ≥20, TypeScript 5.9, ESM, tsx, Jest, ESLint, Prettier
 
 ## Jules Triggers
 
-| Trigger | Branch | Action |
-|---------|--------|--------|
-| Daily scan **fails** (crash) | `fix/daily-scan-*` | `jules-fix-on-failure.yml` — analyze logs, fix, PR, merge → re-run |
-| Daily scan **succeeds with run issues** (invalid tickers, fetch failures) | `fix/daily-scan-run-issues-*` | `daily-scan.yml` — writes `.scan-issues.json`, invokes Jules, PR, merge → re-run |
+No workflow in this repo starts Jules. `jules-pr-labels.yml` only labels pull requests from `fix/daily-scan*` and `chore/standards*` branches.
 
 ## Jules Context
 
