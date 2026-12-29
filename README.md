@@ -17,7 +17,7 @@ Scheduled GitHub workflows always run from `main`. The Lean workflow checks out 
 
 ## Telegram
 
-Sent today:
+Every scheduled workflow currently sets `TELEGRAM_ALERTS: 'off'`, so they send nothing. With the switch removed, these would be sent:
 - Failure alerts: Lean, TV Sync, weekly stats refresh, criteria analysis, weekly base scan.
 - Watchlist health report, only when something is flagged.
 - Watchdog alerts, to a separate chat.
@@ -80,7 +80,8 @@ Loaded from a Google Sheet on every run. Column A = symbol (`AAPL`, `EXA.PA`), c
 | `ENABLE_LLM_SUMMARY` | true | AI summary in the classic report |
 | `LLM_PROVIDER` | openai | `openai`, `perplexity` or `gemini` (matching API key needed) |
 | `LEAN_TELEGRAM_REPORT` | off | See [Telegram](#telegram) |
-| `DRY_RUN` | — | Runs everything, sends nothing |
+| `DRY_RUN` | — | Lean Radar on `stable` only: runs everything, sends nothing. `src/` on `main` does not read it |
+| `TELEGRAM_ALERTS` | — | `off` stops the Telegram sends from `src/` |
 
 ## Project structure
 
