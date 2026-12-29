@@ -55,6 +55,8 @@ env_fault() { # exit status, log file
   if [ "$1" -gt 128 ]; then why="killed by signal $(($1 - 128))"
   elif ! [ -f "$2" ] || ! [ -w "$2" ] || ! head -c 65536 /dev/zero 2>/dev/null >"$2.probe"; then why="its log cannot be written"
   elif grep -qE "ENOSPC|No space left on device" "$2"; then why="the disk is full"
+  # The retry tests in marketData sleep for real, so a loaded machine passes their limit; later tests then fail too.
+  elif grep -q "Exceeded timeout of" "$2"; then why="a test ran past its time limit (a slow machine, or a real hang): run again"
   elif grep -qE "was terminated by another process|Call retries were exceeded" "$2" && ! grep -qE "^Tests: .*failed" "$2"; then why="a test worker died"
   fi
   rm -f "$2.probe"

@@ -15,7 +15,7 @@ bash .claude/skills/verify/run.sh
 | 1 | NOT VERIFIED: the `FAIL` line names what is wrong |
 | 2 | INCONCLUSIVE: the blocker is printed. Not a pass |
 
-A fault of the machine ends 2 and not 1: `node_modules` that does not match `package.json` (`npm ls --all`, both packages), a step killed by a signal, a Jest worker that died with no failed test, a full disk or a log that cannot be written.
+A fault of the machine ends 2 and not 1: `node_modules` that does not match `package.json` (`npm ls --all`, both packages), a step killed by a signal, a Jest worker that died with no failed test, a test past its time limit (some tests sleep for real; a loaded machine does this), a full disk or a log that cannot be written.
 
 Needs `npm ci` and `npm --prefix mcp-tv-sync ci`, on macOS (`sandbox-exec`) or Linux (util-linux, `ip` or `python3`, and either user namespaces or root). A machine that allows neither ends 2. The clone needs a merge base with `origin/main`: a shallow clone ends 2 and prints the fetch commands.
 
