@@ -57,25 +57,45 @@ env_fault() { # exit status, log file
   elif grep -qE "ENOSPC|No space left on device" "$2"; then why="the disk is full"
   # The retry tests in marketData sleep for real, so a loaded machine passes their limit; later tests then fail too.
   elif grep -q "Exceeded timeout of" "$2"; then why="a test ran past its time limit (a slow machine, or a real hang): run again"
-  elif grep -qE "was terminated by another process|Call retries were exceeded" "$2" && ! grep -qE "^Tests: .*failed" "$2"; then why="a test worker died"
+  elif grep -qiE "was terminated by another process|Call retries were exceeded|jest worker ran out of memory|heap out of memory" "$2" &&
+    ! grep -qE "^Tests: .*failed" "$2"; then why="a test worker died"
   fi
   rm -f "$2.probe"
   [ -z "$why" ] || { echo "INCONCLUSIVE: step did not finish: $why"; exit 2; }
 }
 
-# Unit tests, with a minimum count per suite: a suite that runs nothing is not a pass.
-# The counts go up when tests are added and down only for a deliberate removal.
+# Unit tests. The counts are exact (expected-counts.txt): fewer fails, more is no verdict until the number is raised.
+# Any skip or todo fails. What the run turns out not to execute goes to not-run.txt, and run.sh then ends 2.
+NOT_RUN="$EVIDENCE/not-run.txt"
+: >"$NOT_RUN" || exit 2
+: >"$EVIDENCE/notes.txt" || exit 2
 log="$TMPDIR/unit.log"
-count() { [ "${2:-0}" -ge "$3" ] || { cat "$log"; env_fault 0 "$log"; fail "$1: ${2:-0} tests passed, expected at least $3"; }; echo "unit $1: $2 passed"; }
+count() { # label, "passed skipped" from the JSON report
+  local label="$1" passed skipped want
+  read -r passed skipped <<<"$2"
+  [ -n "${skipped:-}" ] || { env_fault 0 "$log"; echo "INCONCLUSIVE: the $label results could not be read"; exit 2; }
+  want="$(sed -nE "s/^$label ([0-9]+)$/\1/p" .claude/skills/verify/expected-counts.txt)"
+  [ -n "$want" ] || { echo "INCONCLUSIVE: no expected count for $label"; exit 2; }
+  [ "$skipped" = 0 ] || fail "$label: $skipped skipped or todo tests"
+  [ "$passed" -ge "$want" ] || { cat "$log"; env_fault 0 "$log"; fail "$label: $passed tests passed, expected $want"; }
+  [ "$passed" = "$want" ] || echo "$label: $passed tests passed, $want expected: raise the number in expected-counts.txt" >>"$NOT_RUN"
+  echo "unit $label: $passed passed"
+}
 
 # A long per-test timeout: on a busy machine the 5 s default fails for no reason.
-npm test -- --ci --watchman=false --testTimeout=60000 >"$log" 2>&1 || { rc=$?; cat "$log"; env_fault "$rc" "$log"; fail "jest"; }
-count jest "$(sed -nE 's/^Tests: .*[^0-9]([0-9]+) passed.*/\1/p' "$log")" 364
-npm run test:mcp >"$log" 2>&1 || { rc=$?; cat "$log"; env_fault "$rc" "$log"; fail "mcp-tv-sync tests"; }
-count mcp-tv-sync "$(sed -nE 's/^(#|ℹ) pass ([0-9]+)$/\2/p' "$log")" 32
+npm test -- --ci --watchman=false --testTimeout=60000 --json --outputFile="$EVIDENCE/jest.json" \
+  --coverage --coverageReporters=json --coverageDirectory="$TMPDIR/coverage" >"$log" 2>&1 ||
+  { rc=$?; cat "$log"; env_fault "$rc" "$log"; fail "jest"; }
+count jest "$(node -e 'const r=require(process.argv[1]); console.log(r.numPassedTests, r.numPendingTests + r.numTodoTests)' "$EVIDENCE/jest.json")"
+(cd mcp-tv-sync && node --test --test-reporter=../.claude/skills/verify/node-report.mjs --test-reporter-destination=stdout) >"$log" 2>&1 ||
+  { rc=$?; cat "$log"; env_fault "$rc" "$log"; fail "mcp-tv-sync tests"; }
+count mcp-tv-sync "$(node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1])); console.log(r.passed, r.skipped)' "$log")"
 
 npm run build >"$EVIDENCE/build.log" 2>&1 || { rc=$?; tail -40 "$EVIDENCE/build.log"; env_fault "$rc" "$EVIDENCE/build.log"; fail "build"; }
 echo "build: ok"
+# Which changed source files and which test files no test ran.
+node .claude/skills/verify/scope.mjs "$EVIDENCE/jest.json" "$TMPDIR/coverage/coverage-final.json" "$TMPDIR/changed.txt" "$NOT_RUN" ||
+  { echo "INCONCLUSIVE: the list of what was not run could not be made"; exit 2; }
 # npm's "src/**/*.ts" is expanded by sh and reaches one folder level only; the run below covers all of src.
 npm run lint >"$log" 2>&1 || { rc=$?; cat "$log"; env_fault "$rc" "$log"; fail "lint"; }
 echo "lint: ok"
@@ -89,5 +109,13 @@ rc=$?
 npx --no-install eslint src scripts tests -f json -o "$EVIDENCE/eslint.json" >"$log" 2>&1
 lint_rc=$?
 [ "$lint_rc" -le 1 ] || { cat "$log"; env_fault "$lint_rc" "$log"; fail "eslint did not run"; }
-node .claude/skills/verify/debt.mjs "$rc" || fail "new type or lint errors"
+# 0: nothing new. 10: new errors. Anything else is the comparison itself failing.
+node .claude/skills/verify/debt.mjs "$rc" >"$log" 2>&1
+debt_rc=$?
+cat "$log"
+case "$debt_rc" in
+  0) grep -E "^lower " "$log" >>"$EVIDENCE/notes.txt" ;;
+  10) fail "new type or lint errors" ;;
+  *) echo "INCONCLUSIVE: the comparison with known-debt.txt did not finish (exit $debt_rc)"; exit 2 ;;
+esac
 echo "all checks finished"

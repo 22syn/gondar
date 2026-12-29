@@ -1,6 +1,6 @@
 # Smart Volume Radar
 
-Automated stock volume monitoring. Finds unusual trading activity (RVOL), scores setups, and publishes everything to a **dashboard**. Telegram is used for **failure alerts only** (since 2026-12-04).
+Automated stock volume monitoring. Finds unusual trading activity (RVOL), scores setups, and publishes everything to a **dashboard**. Telegram is meant for failure alerts only, and they are currently switched off in the workflows (see [Telegram](#telegram)).
 
 ## What runs
 
@@ -17,7 +17,7 @@ Scheduled GitHub workflows always run from `main`. The Lean workflow checks out 
 
 ## Telegram
 
-Every scheduled workflow currently sets `TELEGRAM_ALERTS: 'off'`, so they send nothing. With the switch removed, these would be sent:
+The six scheduled workflows that have a Telegram step currently set `TELEGRAM_ALERTS: 'off'`, so they send nothing. The other three (`d1-snapshot`, `secrets-verify`, `watchlist-sync`) have no Telegram step. With the switch removed, these would be sent:
 - Failure alerts: Lean, TV Sync, weekly stats refresh, criteria analysis, weekly base scan.
 - Watchlist health report, only when something is flagged.
 - Watchdog alerts, to a separate chat.
@@ -66,7 +66,7 @@ Loaded from a Google Sheet on every run. Column A = symbol (`AAPL`, `EXA.PA`), c
 |----------|---------|-------------|
 | `GOOGLE_SHEET_ID` | — | **Required.** Watchlist sheet ID |
 | `GOOGLE_SHEETS_CREDENTIALS_JSON` or `GOOGLE_SHEETS_CREDENTIALS` | — | **Required for a private sheet.** Service-account key: raw JSON (CI) or file path (local) |
-| `FINNHUB_API_KEY` | — | **Required.** News |
+| `FINNHUB_API_KEY` | — | **Required.** Earnings and financials |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | — | **Required.** Failure alerts |
 | `MIN_RVOL` | 2.0 | Minimum RVOL for a signal |
 | `TOP_N` | 999 | Max signals in a report |
@@ -77,8 +77,7 @@ Loaded from a Google Sheet on every run. Column A = symbol (`AAPL`, `EXA.PA`), c
 | `CONSOLIDATION_CLOSE_MIN_MONTHS` | 4 | Base length for close setup |
 | `ATH_THRESHOLD_PCT` / `ATH_CLOSE_THRESHOLD_PCT` | 20 / 25 | Distance from the high |
 | `SMA21_TOUCH_THRESHOLD_PCT` / `SMA21_CLOSE_THRESHOLD_PCT` | 3 / 5 | Distance from SMA21 |
-| `ENABLE_LLM_SUMMARY` | true | AI summary in the classic report |
-| `LLM_PROVIDER` | openai | `openai`, `perplexity` or `gemini` (matching API key needed) |
+| `GROQ_API_KEY` | — | Optional. Tells whether a failed symbol is an index, ETF or bond |
 | `LEAN_TELEGRAM_REPORT` | off | See [Telegram](#telegram) |
 | `DRY_RUN` | — | Lean Radar on `stable` only: runs everything, sends nothing. `src/` on `main` does not read it |
 | `TELEGRAM_ALERTS` | — | `off` stops the Telegram sends from `src/` |
@@ -94,7 +93,8 @@ dashboard/           D1 seed (the app itself is on stable)
 mcp-tv-sync/         local MCP server wrapping tv-sync
 tests/               Jest tests
 .github/workflows/   all schedules
-.claude/             project instructions and knowledge docs
+CLAUDE.md            project instructions
+.claude/             knowledge docs and the verify skill
 ```
 
 More: [CHANGELOG.md](CHANGELOG.md), [docs/](docs/), [docs/standards-for-ci.md](docs/standards-for-ci.md).

@@ -48,9 +48,9 @@ trap 'exit 2' INT TERM
 mkdir -p "$WORK/app" "$WORK/home" "$WORK/tmp" "$WORK/evidence" "$EVIDENCE" || inconclusive "cannot create folders"
 
 # A pass says nothing about code the run never executes: a change there is never VERIFIED (see SKILL.md).
-COVERED='^((src|tests)/.*\.ts|mcp-tv-sync/(src/(buildArgs|radarData)\.js|test/.*\.js))$'
+COVERED='^(src/.*\.ts|tests/.*\.test\.ts|mcp-tv-sync/(src/(buildArgs|radarData)\.js|test/.*\.js))$'
 # .gitignore only decides what is copied: a file the run needs and no longer gets makes it fail.
-NOT_CODE='^(docs/|\.claude/skills/|\.gitignore$)|^\.claude/.*\.md$|^[^/]+\.md$|(^|/)(README|CLAUDE|AGENTS)\.md$'
+NOT_CODE='^(docs/.*\.(md|json|csv|txt|html|pdf|png|jpg|svg)$|\.claude/skills/|\.gitignore$)|^\.claude/.*\.md$|^[^/]+\.md$|(^|/)(README|CLAUDE|AGENTS)\.md$'
 # Changed since the merge base, plus uncommitted and untracked files, taken now so it matches the copy below.
 uncovered_changes() {
   local ref=origin/main base changed
@@ -58,8 +58,8 @@ uncovered_changes() {
   base="$(git -C "$ROOT" merge-base HEAD "$ref")" || return 1
   changed="$(git -C "$ROOT" -c core.quotepath=false diff --no-renames --name-only "$base" &&
     git -C "$ROOT" -c core.quotepath=false ls-files -o --exclude-standard)" || return 1
-  { printf '%s\n' "$changed" | grep . | grep -Ev "$NOT_CODE" | grep -Ev "$COVERED"
-  } | sort -u
+  printf '%s\n' "$changed" >"$WORK/tmp/changed.txt"
+  printf '%s\n' "$changed" | grep . | grep -Ev "$NOT_CODE" | grep -Ev "$COVERED"
   return 0
 }
 UNCOVERED="$(uncovered_changes)" || UNCOVERED="(no merge base with origin/main or main, so the changed files are unknown. In a shallow or single-branch clone: git fetch --unshallow origin; git fetch origin main:refs/remotes/origin/main)"
@@ -67,6 +67,22 @@ UNCOVERED="$(uncovered_changes)" || UNCOVERED="(no merge base with origin/main o
 # Captured first: under pipefail `git ... | grep -q` fails when grep closes the pipe early, and the match is lost.
 FLAGS="$(git -C "$ROOT" ls-files -v)" || inconclusive "git ls-files failed"
 if grep -qE '^([a-z]|S) ' <<<"$FLAGS"; then UNCOVERED="(git ignores changes in some files: see git ls-files -v)"; fi
+
+# What this run is judged against. A change to it is printed with the result, so a lowered bar is seen.
+baseline_changes() {
+  local ref=origin/main base
+  git -C "$ROOT" rev-parse -q --verify "$ref" >/dev/null || ref=main
+  base="$(git -C "$ROOT" merge-base HEAD "$ref" 2>/dev/null)" || return 0
+  for f in .claude/skills/verify/known-debt.txt .claude/skills/verify/expected-counts.txt; do
+    if ! git -C "$ROOT" cat-file -e "$base:$f" 2>/dev/null; then
+      echo "$f is new on this branch ($(grep -cvE '^(#|$)' "$ROOT/$f" 2>/dev/null) entries)"
+    elif ! git -C "$ROOT" diff --quiet "$base" -- "$f"; then
+      echo "$f changed:"
+      git -C "$ROOT" diff -U0 "$base" -- "$f" | grep -E '^[-+][^-+]' | head -30 | sed 's/^/  /'
+    fi
+  done
+}
+BASELINE="$(baseline_changes)"
 
 # Files the Branch Drift workflow compares with stable. A note only: stable may not be fetched here.
 SHARED="$({ git -C "$ROOT" diff --name-only "$(git -C "$ROOT" merge-base HEAD origin/main 2>/dev/null || echo HEAD)"; } 2>/dev/null |
@@ -86,12 +102,23 @@ secret_like() {
   shopt -u nocasematch
   return $found
 }
+note_uncovered() { UNCOVERED="${UNCOVERED:+$UNCOVERED
+}$1"; }
 # Tracked and untracked-but-not-ignored regular files only: no symlinks, nothing that looks like a secret.
 (cd "$ROOT" && git ls-files -co --exclude-standard -z | while IFS= read -r -d '' f; do
   if [ -f "$f" ] && [ ! -L "$f" ] && ! secret_like "$f"; then printf '%s\0' "$f"; fi
 done | COPYFILE_DISABLE=1 tar --null -T - -cf - | tar -xf - -C "$WORK/app") || inconclusive "copy to temp folder failed"
 (cd "$WORK/app" && find . ! -type d -print | sort) >"$EVIDENCE/copied-files.txt"
 [ -z "$(find "$WORK/app" -type l -print)" ] || inconclusive "the copy contains a symlink"
+# A changed file that did not reach the copy (deleted, a symlink, a name that looks secret) is not checked.
+# A test file left out that way is named even when unchanged.
+touch "$WORK/tmp/changed.txt"
+while IFS= read -r f; do
+  if [ -n "$f" ] && [ ! -f "$WORK/app/$f" ] && ! grep -qE "$NOT_CODE" <<<"$f"; then note_uncovered "$f (not in the copy)"; fi
+done <"$WORK/tmp/changed.txt"
+while IFS= read -r f; do
+  if grep -qE '(^tests/|[._-](test|spec)\.)' <<<"$f" && secret_like "$f"; then note_uncovered "$f (a test left out of the copy by its name)"; fi
+done <<<"$(git -C "$ROOT" -c core.quotepath=false ls-files -co --exclude-standard)"
 # Installed packages, for the root and for the MCP sub-package.
 for d in "$ROOT/node_modules" "$ROOT/mcp-tv-sync/node_modules"; do
   [ -d "$d" ] || continue
@@ -162,20 +189,32 @@ if [ "$code" = 0 ] && ! grep -qx "all checks finished" "$EVIDENCE/run.log"; then
   echo "exit 0 without reaching the last check"
   code=3
 fi
-for f in build.log tsc.log eslint.json; do
+for f in build.log tsc.log eslint.json not-run.txt notes.txt jest.json; do
   if [ -f "$WORK/evidence/$f" ] && [ ! -L "$WORK/evidence/$f" ]; then cp "$WORK/evidence/$f" "$EVIDENCE/"; fi
 done
 if [ -n "$SHARED" ]; then
   echo "NOTE: also kept on the stable branch (config/shared-files.txt); a pull request fails Branch Drift until ported there:"
   printf '%s\n' "$SHARED"
 fi
+if [ -f "$EVIDENCE/not-run.txt" ]; then
+  while IFS= read -r f; do [ -z "$f" ] || note_uncovered "$f"; done <"$EVIDENCE/not-run.txt"
+elif [ "$code" = 0 ]; then
+  echo "the list of what was not run is missing"
+  code=3
+fi
+if [ -n "$BASELINE" ]; then
+  echo "BASELINE CHANGED on this branch. Read these lines before trusting the result:"
+  printf '%s\n' "$BASELINE"
+fi
+if [ -s "$EVIDENCE/notes.txt" ]; then cat "$EVIDENCE/notes.txt"; fi
 if [ "$code" = 0 ] && [ -n "$UNCOVERED" ]; then
-  echo "changed files outside what this run covers ($(printf '%s\n' "$UNCOVERED" | wc -l | tr -d ' ')):"
+  UNCOVERED="$(printf '%s\n' "$UNCOVERED" | sort -u)"
+  echo "not covered by this run ($(printf '%s\n' "$UNCOVERED" | wc -l | tr -d ' ')):"
   printf '%s\n' "$UNCOVERED" | head -20
   code=3
 fi
 case "$code" in
-  0) verdict="VERIFIED (only what runs with no network and no keys)"
+  0) verdict="VERIFIED (only what runs with no network and no keys)${BASELINE:+, against a baseline changed on this branch}"
      echo "INCONCLUSIVE, not run: the scan, Telegram, D1, TradingView sync, Google Sheets, scripts/ (type and lint only) and the Python base scan."
      echo "Blocker: they need the network and real keys." ;;
   1) verdict="NOT VERIFIED" ;;

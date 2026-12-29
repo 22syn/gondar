@@ -1,29 +1,50 @@
-# Old errors on main at 5ac893c, per file: <count> <tool> <file>. Lower a number when errors are fixed.
-1 lint scripts/action-breakdown.ts
-1 lint scripts/analyze-history.ts
-1 lint scripts/apply-orphan-sectors.ts
-1 lint scripts/backtest-watchlist.ts
-1 lint scripts/evaluate-setups-30d.ts
-1 lint scripts/precision-analysis.ts
-1 lint scripts/recall-3month.ts
-1 lint scripts/replay-march11-production.ts
-1 lint scripts/score-histogram.ts
-1 lint scripts/top20.ts
-1 lint scripts/validate-scan.ts
-26 lint scripts/watchlist-health.mjs
-1 lint tests/marketData.test.ts
-4 lint tests/watchlist.test.ts
-24 tsc scripts/sync-tv-watchlist.ts
-1 tsc tests/acceleration.test.ts
-2 tsc tests/championScore.test.ts
-1 tsc tests/formatters.test.ts
-3 tsc tests/monitorTracker.test.ts
-2 tsc tests/rsPercentile.test.ts
-11 tsc tests/rvolCalculator.test.ts
-2 tsc tests/sectorRank.test.ts
-1 tsc tests/sharedWatchlist.test.ts
-1 tsc tests/symbolMap.test.ts
-2 tsc tests/telegramFormatter.test.ts
-1 tsc tests/universeSheetWriter.test.ts
-2 tsc tests/watchlist.test.ts
-2 tsc tests/writeScanResults.test.ts
+# Old errors on main at 5ac893c: <count> <tool> <file> <code> <message>. Lower a number when errors are fixed.
+1 lint scripts/action-breakdown.ts no-empty Empty block statement.
+1 lint scripts/analyze-history.ts @typescript-eslint/no-unused-vars 'wlHit' is assigned a value but never used.
+1 lint scripts/apply-orphan-sectors.ts @typescript-eslint/no-unused-vars 'found' is assigned a value but never used.
+1 lint scripts/backtest-watchlist.ts @typescript-eslint/no-unused-vars 'appConfig' is defined but never used.
+1 lint scripts/evaluate-setups-30d.ts @typescript-eslint/no-unused-vars 'ws' is assigned a value but never used.
+1 lint scripts/precision-analysis.ts @typescript-eslint/no-unused-vars 'tsToDate' is defined but never used.
+1 lint scripts/recall-3month.ts @typescript-eslint/no-unused-vars 'ScanFile' is defined but never used.
+1 lint scripts/replay-march11-production.ts @typescript-eslint/no-unused-vars 'topSignals' is assigned a value but never used.
+1 lint scripts/score-histogram.ts no-empty Empty block statement.
+1 lint scripts/top20.ts no-empty Empty block statement.
+1 lint scripts/validate-scan.ts @typescript-eslint/no-unused-vars 'replayDebug' is assigned a value but never used.
+1 lint scripts/watchlist-health.mjs no-undef 'URL' is not defined.
+15 lint scripts/watchlist-health.mjs no-undef 'console' is not defined.
+2 lint scripts/watchlist-health.mjs no-undef 'fetch' is not defined.
+8 lint scripts/watchlist-health.mjs no-undef 'process' is not defined.
+1 lint tests/marketData.test.ts @typescript-eslint/no-unused-vars 'ticker' is defined but never used. Allowed unused args must match /^_/u.
+1 lint tests/watchlist.test.ts @typescript-eslint/no-unused-vars 'fetchAndCacheWatchlist' is defined but never used.
+1 lint tests/watchlist.test.ts @typescript-eslint/no-unused-vars 'getIndexSkippedFromWatchlist' is defined but never used.
+1 lint tests/watchlist.test.ts @typescript-eslint/no-unused-vars 'getSectorForTicker' is defined but never used.
+1 lint tests/watchlist.test.ts @typescript-eslint/no-unused-vars 'loadWatchlist' is defined but never used.
+8 tsc scripts/sync-tv-watchlist.ts TS2304 Cannot find name 'HTMLElement'.
+1 tsc scripts/sync-tv-watchlist.ts TS2304 Cannot find name 'HTMLInputElement'.
+1 tsc scripts/sync-tv-watchlist.ts TS2304 Cannot find name 'getComputedStyle'.
+8 tsc scripts/sync-tv-watchlist.ts TS2584 Cannot find name 'document'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+5 tsc scripts/sync-tv-watchlist.ts TS7006 Parameter 'el' implicitly has an 'any' type.
+1 tsc scripts/sync-tv-watchlist.ts TS7006 Parameter 'p' implicitly has an 'any' type.
+1 tsc tests/acceleration.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/utils/acceleration.js'?
+1 tsc tests/championScore.test.ts TS2834 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Consider adding an extension to the import path.
+1 tsc tests/championScore.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/utils/championScore.js'?
+1 tsc tests/formatters.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/utils/formatters.js'?
+1 tsc tests/monitorTracker.test.ts TS2741 Property 'momentumGate' is missing in type '{ rvolPass: false; stage2: true; lowRiskEntry: true; pivotBreakout: false; tightness: true; aboveGapAvwap: true; antsAccumulation: false; bigMoveToday: false; }' but required in type 'MomentumCriteria'.
+1 tsc tests/monitorTracker.test.ts TS2741 Property 'momentumGate' is missing in type '{ rvolPass: true; stage2: true; lowRiskEntry: false; pivotBreakout: true; tightness: true; aboveGapAvwap: true; antsAccumulation: false; bigMoveToday: false; }' but required in type 'MomentumCriteria'.
+1 tsc tests/monitorTracker.test.ts TS2741 Property 'momentumGate' is missing in type '{ rvolPass: true; stage2: true; lowRiskEntry: true; pivotBreakout: true; tightness: true; aboveGapAvwap: true; antsAccumulation: false; bigMoveToday: true; }' but required in type 'MomentumCriteria'.
+1 tsc tests/rsPercentile.test.ts TS2834 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Consider adding an extension to the import path.
+1 tsc tests/rsPercentile.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/utils/rsPercentile.js'?
+1 tsc tests/rvolCalculator.test.ts TS2834 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Consider adding an extension to the import path.
+1 tsc tests/rvolCalculator.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/services/rvolCalculator.js'?
+9 tsc tests/rvolCalculator.test.ts TS7006 Parameter 's' implicitly has an 'any' type.
+1 tsc tests/sectorRank.test.ts TS2834 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Consider adding an extension to the import path.
+1 tsc tests/sectorRank.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/utils/sectorRank.js'?
+1 tsc tests/sharedWatchlist.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/services/sharedWatchlist.js'?
+1 tsc tests/symbolMap.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/services/symbolMap.js'?
+1 tsc tests/telegramFormatter.test.ts TS2834 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Consider adding an extension to the import path.
+1 tsc tests/telegramFormatter.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/services/telegramBot.js'?
+1 tsc tests/universeSheetWriter.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/services/universeSheetWriter.js'?
+1 tsc tests/watchlist.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/config/index.js'?
+1 tsc tests/watchlist.test.ts TS7006 Parameter 't' implicitly has an 'any' type.
+1 tsc tests/writeScanResults.test.ts TS2345 Argument of type '{ date: string; signals: { ticker: string; lastPrice: number; rvol: number; tags: string[]; source: "topSignals-green"; }[]; }' is not assignable to parameter of type 'StoredScanResult'.
+1 tsc tests/writeScanResults.test.ts TS2353 Object literal may only specify known properties, and 'news' does not exist in type 'RVOLResult'.

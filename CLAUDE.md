@@ -23,9 +23,9 @@ What runs, when, and the variables: `README.md`. Outside agents (Jules): `agents
 
 ## Traps
 
-- `typecheck` and `lint:all` fail on `main` with old errors in `scripts/` and `tests/`. Do not add to them: verify compares per file with `.claude/skills/verify/known-debt.txt`.
+- `typecheck` and `lint:all` fail on `main` with old errors in `scripts/` and `tests/`. Do not add to them: verify compares each error (file, code, message) with `.claude/skills/verify/known-debt.txt`. Test counts are exact: `.claude/skills/verify/expected-counts.txt`.
 - `npm run lint` reaches only one folder level under `src/` (not `src/index.ts`). `npx eslint src` covers all of it.
-- `DRY_RUN` is **not** read by `src/` on `main`: `npm run start` with real keys writes results and sends to Telegram. `TELEGRAM_ALERTS=off` stops the sends from `src/` (every scheduled workflow sets it).
+- `DRY_RUN` is **not** read by `src/` on `main`: `npm run start` with real keys writes results and sends to Telegram. `TELEGRAM_ALERTS=off` stops the sends from `src/`. The six scheduled workflows with a Telegram step set it; `d1-snapshot`, `secrets-verify` and `watchlist-sync` have none.
 - `scripts/` act on real systems (TradingView, Google Sheet, D1, Telegram). Do not run one to test it.
 - Workflows commit files under `results/` to `main`; do not edit them by hand, and do not rename `results/` or the env variables (another repo of the owner reads them).
 - `mcp-tv-sync/` has its own `package.json` and is not part of the root build.
