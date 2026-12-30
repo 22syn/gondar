@@ -4,14 +4,13 @@
  * MIGRATION NOTE (slice 1 of 3, 2026-08-08): `rs_daily` was written by the
  * Smart pipeline on `main` (src/utils/setupD1Ingest.ts). It is moving here so
  * the Lean scan owns it and Smart can be retired. The GONDAR dashboard must not
- * be able to tell the difference, so the SQL, the batch size, the delete-first
- * behaviour and the row contents are all reproduced EXACTLY as `main` had them:
+ * be able to tell the difference in what it reads:
  *
- *   - DELETE per scan_date before inserting, so a re-run of the same trading day
- *     fully replaces the earlier run rather than accumulating duplicates. The
- *     Lean scan runs twice on weekdays (20:15 primary + 23:45 settled-close
- *     refresh) and the second must overwrite the first.
- *   - batch size 30: D1 caps at 100 bound params per query, and 3 cols × 30 = 90.
+ *   - a re-run of the same trading day fully replaces the earlier run. The Lean
+ *     scan runs twice on weekdays (20:15 primary + 23:45 settled-close refresh)
+ *     and the second must overwrite the first. Rows are written first, with one
+ *     `ingested_at` stamp per run; only then are the date's rows with another
+ *     stamp deleted, so a failed insert never leaves the day empty.
  *   - only stocks with a non-null rsPercentile are written.
  *
  * Verify with scripts/d1-snapshot.ts: the per-date content hashes must match the
@@ -23,8 +22,8 @@
  * a daily price for EVERY scanned ticker, not just the ones that fired a signal
  * (`lean_signals.price` only covers appearance days). Without it the ticker
  * history panel cannot say what a stock has done since a chosen signal.
- * Consequences of the break: the batch size had to drop 30 → 24 (4 × 24 = 96;
- * 30 would be 120 and exceed the cap), and per-date content hashes will no
+ * Consequences of the break: the batch size had to drop (now 20, with
+ * `ingested_at` as the fifth column), and per-date content hashes will no
  * longer match the pre-migration baseline — that baseline is a completed
  * one-time migration check, not a live assertion. scripts/d1-snapshot.ts uses
  * `SELECT *`, so backups and d1-restore pick the column up on their own.
@@ -66,11 +65,11 @@ export function buildRsRows(stocks: StockData[], scanDate: string): RsRow[] {
 }
 
 /**
- * CREATE + ALTER, run before any insert.
+ * CREATE + ALTERs, run before any insert.
  *
- * `CREATE TABLE IF NOT EXISTS` alone is not enough to add `price`: every
+ * `CREATE TABLE IF NOT EXISTS` alone is not enough to add a column: every
  * deployment already HAS rs_daily, so the CREATE is a no-op there and the new
- * column would never appear. The ALTER is what actually migrates them, and it
+ * column would never appear. Each ALTER is what actually migrates them, and it
  * is expected to fail with "duplicate column" on every run after the first —
  * same self-healing pattern as dashboard/src/ingestD1.ts's ensureSchema().
  *
@@ -81,11 +80,12 @@ export function buildRsSchemaBatches(): Batch[] {
     return [
         {
             sql: `CREATE TABLE IF NOT EXISTS rs_daily (
-                scan_date TEXT NOT NULL, ticker TEXT NOT NULL, rs INTEGER, price REAL,
+                scan_date TEXT NOT NULL, ticker TEXT NOT NULL, rs INTEGER, price REAL, ingested_at TEXT,
                 PRIMARY KEY (scan_date, ticker))`,
             params: [],
         },
         { sql: 'ALTER TABLE rs_daily ADD COLUMN price REAL', params: [] },
+        { sql: 'ALTER TABLE rs_daily ADD COLUMN ingested_at TEXT', params: [] },
     ];
 }
 
@@ -98,52 +98,52 @@ export function isDuplicateColumnError(message: string): boolean {
     return /duplicate column/i.test(message);
 }
 
-/** D1 caps at 100 bound params/query: 4 cols × 24 = 96. */
-export function buildRsBatches(rsRows: RsRow[]): Batch[] {
+/** D1 caps at 100 bound params/query: 5 cols × 20 = 100. Deletes come last — see the module note. */
+export function buildRsBatches(rsRows: RsRow[], stamp: string): Batch[] {
     const batches: Batch[] = [
         {
             sql: `CREATE TABLE IF NOT EXISTS rs_daily (
-                scan_date TEXT NOT NULL, ticker TEXT NOT NULL, rs INTEGER, price REAL,
+                scan_date TEXT NOT NULL, ticker TEXT NOT NULL, rs INTEGER, price REAL, ingested_at TEXT,
                 PRIMARY KEY (scan_date, ticker))`,
             params: [],
         },
     ];
     if (rsRows.length === 0) return batches;
 
-    for (const d of [...new Set(rsRows.map((r) => r.scanDate))]) {
-        batches.push({ sql: 'DELETE FROM rs_daily WHERE scan_date = ?', params: [d] });
-    }
-    for (let i = 0; i < rsRows.length; i += 24) {
-        const slice = rsRows.slice(i, i + 24);
-        const placeholders = slice.map(() => '(?,?,?,?)').join(',');
+    for (let i = 0; i < rsRows.length; i += 20) {
+        const slice = rsRows.slice(i, i + 20);
+        const placeholders = slice.map(() => '(?,?,?,?,?)').join(',');
         const params: unknown[] = [];
-        for (const r of slice) params.push(r.scanDate, r.ticker, r.rs, r.price);
+        for (const r of slice) params.push(r.scanDate, r.ticker, r.rs, r.price, stamp);
         batches.push({
-            sql: `INSERT OR REPLACE INTO rs_daily (scan_date,ticker,rs,price) VALUES ${placeholders}`,
+            sql: `INSERT OR REPLACE INTO rs_daily (scan_date,ticker,rs,price,ingested_at) VALUES ${placeholders}`,
             params,
         });
+    }
+    for (const d of [...new Set(rsRows.map((r) => r.scanDate))]) {
+        batches.push({ sql: 'DELETE FROM rs_daily WHERE scan_date = ? AND ingested_at IS NOT ?', params: [d, stamp] });
     }
     return batches;
 }
 
 /**
- * Ingest the RS snapshot. Silent no-op when CF_* env is absent (local runs),
- * and swallows failures by design — see the module note.
+ * Ingest the RS snapshot. Never throws — see the module note. Returns false when
+ * a write failed or CF_* env is absent (local runs), so the caller can report it.
  */
-export async function ingestRsToD1(stocks: StockData[], scanDate: string): Promise<void> {
+export async function ingestRsToD1(stocks: StockData[], scanDate: string): Promise<boolean> {
     const cfg = d1ConfigFromEnv();
     if (!cfg) {
         logger.info('📊 D1 RS ingest skipped (CF_* env not configured)');
-        return;
+        return false;
     }
     const rsRows = buildRsRows(stocks, scanDate);
     if (rsRows.length === 0) {
         logger.warn('📊 D1 RS ingest: no stocks had rsPercentile — nothing written');
-        return;
+        return true;
     }
     try {
-        // Migrate before inserting: the 4-column INSERT below fails outright on
-        // a deployment whose rs_daily predates the `price` column.
+        // Migrate before inserting: the INSERT below fails outright on a
+        // deployment whose rs_daily predates its newer columns.
         for (const batch of buildRsSchemaBatches()) {
             try {
                 await runBatch(batch, cfg);
@@ -152,15 +152,17 @@ export async function ingestRsToD1(stocks: StockData[], scanDate: string): Promi
                 if (!isDuplicateColumnError(message)) throw err;
             }
         }
-        for (const batch of buildRsBatches(rsRows)) {
+        for (const batch of buildRsBatches(rsRows, new Date().toISOString())) {
             await runBatch(batch, cfg);
         }
         const priced = rsRows.filter((r) => r.price != null).length;
         logger.info(
             `📊 D1 RS ingest: ${rsRows.length} rows for ${scanDate} (${priced} with price)`
         );
+        return true;
     } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         logger.error(`📊 D1 RS ingest failed (scan unaffected): ${message}`);
+        return false;
     }
 }

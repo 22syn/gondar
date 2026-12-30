@@ -11,6 +11,9 @@
   let currentRows = [];
   let opener = null;
   let seriesByTicker = {};
+  let seriesFailed = false;
+  const LOAD_FAILED = 'טעינת הגרף נכשלה. נסה לרענן.';
+  const NO_DATA = 'אין נתוני גרף לסריקה הזו.';
   let lastData = null;
   let view = 'charts';
 
@@ -129,7 +132,7 @@
     ].filter(Boolean).map((f) => `<span>${f}</span>`).join('');
     const body = seriesByTicker[r.ticker]
       ? `<canvas class="bs-mini" data-chart="${esc(r.ticker)}" role="img" aria-label="גרף שבועי ${esc(r.ticker)}"></canvas>`
-      : '<p class="bs-empty">אין נתוני גרף לסריקה הזו.</p>';
+      : `<p class="bs-empty">${seriesFailed ? LOAD_FAILED : NO_DATA}</p>`;
     return `<article class="bs-card bs-row" tabindex="0" data-tk="${esc(r.ticker)}" title="לחץ להגדלה ופרטים">`
       + `<div class="bs-card-head"><div><b class="bs-tk">${ltr(r.ticker)}</b>${nameLine(r.ticker)}</div>`
       + `<span class="bs-score">${num(r.score, 0)}</span></div>`
@@ -224,7 +227,7 @@
       return (await resp.json()).series || {};
     } catch (e) {
       console.error('base-scan series load failed', e);
-      return {}; // the tables still work; each card says it has no chart data
+      return null; // the tables still work; each card says the load failed
     }
   }
 
@@ -244,7 +247,8 @@
       await window.subSectorsReady;
       if (request !== latestRequest) return; // a newer date was chosen meanwhile
       currentDate = data.asof;
-      seriesByTicker = series;
+      seriesFailed = series === null;
+      seriesByTicker = series || {};
       render(data);
       loaded = true;
     } catch (e) {
@@ -404,6 +408,11 @@
       + `<a class="bs-tv" href="https://www.tradingview.com/chart/?symbol=${tvSymbol}" target="_blank" rel="noopener noreferrer">פתח ב-TradingView</a>`;
   }
 
+  function noChart(modal, text) {
+    const box = modal.querySelector('.bs-chart-box');
+    if (box) box.innerHTML = `<p class="bs-empty">${esc(text)}</p>`;
+  }
+
   async function openDetail(ticker, from) {
     const r = currentRows.find((x) => x.ticker === ticker);
     if (!r) return;
@@ -429,6 +438,7 @@
     try {
       const url = `/api/base-scan-series?date=${encodeURIComponent(currentDate)}&ticker=${encodeURIComponent(ticker)}`;
       const resp = await fetch(url);
+      if (resp.status === 404) { noChart(m, `${NO_DATA} הגרף יופיע בסריקה הבאה.`); return; }
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const ser = await resp.json();
       if (!document.getElementById('bs-modal')) return; // closed while loading
@@ -436,8 +446,7 @@
       watchChart(m.querySelector('#bs-chart'), r, ser, true);
     } catch (e) {
       console.error('base-scan series load failed', e);
-      const box = m.querySelector('.bs-chart-box');
-      if (box) box.innerHTML = '<p class="bs-empty">אין נתוני גרף לסריקה הזו. הגרף יופיע בסריקה הבאה.</p>';
+      noChart(m, LOAD_FAILED);
     }
   }
 

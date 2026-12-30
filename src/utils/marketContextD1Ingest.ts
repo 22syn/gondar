@@ -2,13 +2,14 @@
  * Market Context -> D1 `market_context` (2026-08-22). One row per trading day,
  * read by the dashboard's Market Context panel.
  *
- * **Write shape: INSERT OR REPLACE on a single scan_date. No DELETE, ever.**
+ * **Write shape: an upsert on a single scan_date. No DELETE, ever.**
  * That is a hard rule here, not a style preference. Rows have been lost twice in
  * this project to an ingest that cleared a range before rewriting it, and unlike
  * fragility_daily — which rewrites a whole recomputed series and therefore needs
  * a bounded range delete — this table only ever writes today. A primary key on
- * scan_date plus INSERT OR REPLACE makes the re-run at 23:45 idempotent without
- * any statement that can remove a row it has no replacement for.
+ * scan_date plus ON CONFLICT makes the re-run at 23:45 idempotent without any
+ * statement that can remove a row it has no replacement for. A gauge that failed
+ * in the re-run arrives as null and leaves the stored value standing.
  *
  * Percentiles and the warning count are deliberately NOT stored. They are
  * derived from a rolling window and are computed at read time in the dashboard,
@@ -27,6 +28,24 @@ const COLS =
     's5th, s5th_n, spx_support, ' +
     'spy_wr_1d, spy_wr_1w, qqq_wr_1d, qqq_wr_1w, ' +
     'universe_breadth, universe_breadth_n, breadth_spread, ingested_at)';
+
+/**
+ * SET list for a scan_date that already has a row. A null keeps the stored value;
+ * a constituent count follows its value, so the two always describe one run; the
+ * spread, when this run has none, is recomputed from the parts that remain.
+ */
+const ON_CONFLICT_SET = COLS.slice(1, -1).split(', ').slice(1).map((col) => {
+    if (col.endsWith('_n')) {
+        const value = col.slice(0, -2);
+        return `${col} = CASE WHEN excluded.${value} IS NULL THEN market_context.${col} ELSE excluded.${col} END`;
+    }
+    if (col === 'breadth_spread') {
+        return `${col} = COALESCE(excluded.${col}, ROUND(` +
+            'COALESCE(excluded.s5fi, market_context.s5fi) - ' +
+            'COALESCE(excluded.universe_breadth, market_context.universe_breadth), 4))';
+    }
+    return `${col} = COALESCE(excluded.${col}, market_context.${col})`;
+}).join(', ');
 
 /** 24 columns, one row — far under D1's 100-bound-param cap. */
 export const MARKET_CONTEXT_COL_COUNT = 24;
@@ -52,7 +71,8 @@ export function buildMarketContextBatches(day: MarketContextDay, stamp: string):
             params: [],
         },
         {
-            sql: `INSERT OR REPLACE INTO market_context ${COLS} VALUES (${'?,'.repeat(MARKET_CONTEXT_COL_COUNT - 1)}?)`,
+            sql: `INSERT INTO market_context ${COLS} VALUES (${'?,'.repeat(MARKET_CONTEXT_COL_COUNT - 1)}?) ` +
+                `ON CONFLICT(scan_date) DO UPDATE SET ${ON_CONFLICT_SET}`,
             params: [
                 day.scanDate,
                 round(day.spxClose, 4),

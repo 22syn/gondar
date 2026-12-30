@@ -28,6 +28,12 @@ describe('nearestSupport', () => {
         expect(nearestSupport(declining, 44, 126, 2)).toBe(41);
     });
 
+    it('returns the window low, not the latest low, when a fresh low is too recent to be a pivot', () => {
+        // Decline to 4800, then three higher lows: 4800 lacks the 5 bars after it that a pivot needs.
+        const lows = [5500, 5450, 5400, 5350, 5300, 5250, 5200, 5100, 4800, 4850, 4920, 4990];
+        expect(nearestSupport(lows, 5000)).toBe(4800);
+    });
+
     it('returns null for a series too short to hold a pivot', () => {
         expect(nearestSupport([50, 48, 46, 45], 55, 126, 2)).toBeNull();
     });

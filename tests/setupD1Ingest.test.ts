@@ -8,7 +8,7 @@
  * batch shape: the acceptance criterion is byte-identical D1 output, so a
  * refactor that changes any of them is a regression even if it still "works".
  */
-import { buildSetupRows, buildSetupBatches, regionOf } from '../src/utils/setupD1Ingest.js';
+import { buildSetupRows, buildSetupBatches, ingestSetupToD1, regionOf } from '../src/utils/setupD1Ingest.js';
 import type { StockData } from '../src/types/index.js';
 
 function stock(over: Partial<StockData> & { ticker: string }): StockData {
@@ -96,15 +96,15 @@ describe('buildSetupBatches', () => {
         expect(b[0]!.sql).toContain('CREATE TABLE IF NOT EXISTS setup_signals');
     });
 
-    it('deletes each scan_date before inserting', () => {
-        const rows = buildSetupRows([stock({ ticker: 'AAA' })], '2026-08-07');
-        const b = buildSetupBatches(rows, 'stamp');
-        const del = b.find((x) => x.sql.startsWith('DELETE'));
-        expect(del).toEqual({
-            sql: 'DELETE FROM setup_signals WHERE scan_date = ?',
-            params: ['2026-08-07'],
+    it('deletes older rows of the scan_date only after every insert, keyed on the run stamp', () => {
+        const rows = buildSetupRows(
+            Array.from({ length: 10 }, (_, i) => stock({ ticker: `T${i}` })), '2026-08-07');
+        const b = buildSetupBatches(rows, 'STAMP');
+        expect(b.map((x) => x.sql.split(' ')[0])).toEqual(['CREATE', 'INSERT', 'INSERT', 'DELETE']);
+        expect(b.at(-1)).toEqual({
+            sql: 'DELETE FROM setup_signals WHERE scan_date = ? AND ingested_at IS NOT ?',
+            params: ['2026-08-07', 'STAMP'],
         });
-        expect(b.indexOf(del!)).toBeLessThan(b.findIndex((x) => x.sql.startsWith('INSERT')));
     });
 
     it('chunks at 7 rows — 13 cols x 7 = 91, under D1’s 100-param cap', () => {
@@ -129,5 +129,51 @@ describe('buildSetupBatches', () => {
         expect(insert.params).toEqual([
             '2026-08-07', 'AAA', 'US', '', 'setupFull', 2, -3, 1, 1, 90, 100, 50, 'STAMP',
         ]);
+    });
+});
+
+/** Mocked D1. `respond` decides each answer from the SQL; every request's SQL is recorded. */
+function mockD1(respond: (sql: string) => { success: boolean; errors?: unknown }): string[] {
+    const sent: string[] = [];
+    global.fetch = jest.fn(async (_url: unknown, init?: { body?: unknown }) => {
+        const { sql } = JSON.parse(String(init?.body)) as { sql: string };
+        sent.push(sql);
+        return { ok: true, status: 200, json: async () => respond(sql), text: async () => '' };
+    }) as unknown as typeof fetch;
+    return sent;
+}
+
+describe('ingestSetupToD1', () => {
+    const realFetch = global.fetch;
+    const savedEnv = process.env;
+    beforeEach(() => {
+        process.env = { ...savedEnv, CF_ACCOUNT_ID: 'test', D1_DATABASE_ID: 'test', CF_API_TOKEN: 'test' };
+    });
+    afterEach(() => {
+        process.env = savedEnv;
+        global.fetch = realFetch;
+    });
+
+    it('returns true after a full write', async () => {
+        const sent = mockD1(() => ({ success: true }));
+        await expect(ingestSetupToD1([stock({ ticker: 'AAA' })], '2026-08-07')).resolves.toBe(true);
+        expect(sent.map((q) => q.split(' ')[0])).toEqual(['CREATE', 'INSERT', 'DELETE']);
+    });
+
+    it('returns false and deletes nothing when D1 rejects an insert', async () => {
+        const sent = mockD1((sql) => ({ success: !sql.startsWith('INSERT'), errors: ['rejected'] }));
+        await expect(ingestSetupToD1([stock({ ticker: 'AAA' })], '2026-08-07')).resolves.toBe(false);
+        expect(sent.some((q) => q.startsWith('DELETE'))).toBe(false);
+    });
+
+    it('clears the date when a healthy scan has zero setups', async () => {
+        const sent = mockD1(() => ({ success: true }));
+        await expect(ingestSetupToD1([], '2026-08-07')).resolves.toBe(true);
+        expect(sent.map((q) => q.split(' ')[0])).toEqual(['CREATE', 'DELETE']);
+    });
+
+    it('returns false when D1 is not configured', async () => {
+        delete process.env.CF_API_TOKEN;
+        await expect(ingestSetupToD1([], '2026-08-07')).resolves.toBe(false);
     });
 });

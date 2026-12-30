@@ -39,12 +39,30 @@ describe('buildMarketContextBatches', () => {
         expect(MARKET_CONTEXT_COL_COUNT).toBeLessThanOrEqual(100);
     });
 
-    it('emits CREATE first, then a single-row INSERT OR REPLACE', () => {
+    it('emits CREATE first, then a single-row upsert', () => {
         const batches = buildMarketContextBatches(day(), 'stamp');
         expect(batches).toHaveLength(2);
         expect(batches[0]!.sql).toContain('CREATE TABLE IF NOT EXISTS market_context');
         expect(batches[0]!.sql).toContain('scan_date TEXT PRIMARY KEY');
-        expect(batches[1]!.sql).toContain('INSERT OR REPLACE INTO market_context');
+        expect(batches[1]!.sql).toMatch(/^INSERT INTO market_context .* ON CONFLICT\(scan_date\) DO UPDATE SET /);
+    });
+
+    it('never overwrites a stored value with null, and keeps each value with its count', () => {
+        const { sql } = buildMarketContextBatches(day({ s5fi: null, s5fiN: 12 }), 'stamp')[1]!;
+        expect(sql).toContain('vix = COALESCE(excluded.vix, market_context.vix)');
+        expect(sql).toContain('s5fi = COALESCE(excluded.s5fi, market_context.s5fi)');
+        for (const v of ['s5fi', 's5th', 'universe_breadth']) {
+            expect(sql).toContain(
+                `${v}_n = CASE WHEN excluded.${v} IS NULL THEN market_context.${v}_n ELSE excluded.${v}_n END`);
+        }
+    });
+
+    it('recomputes the spread from the parts that remain', () => {
+        const { sql } = buildMarketContextBatches(day(), 'stamp')[1]!;
+        expect(sql).toContain(
+            'breadth_spread = COALESCE(excluded.breadth_spread, ROUND(' +
+            'COALESCE(excluded.s5fi, market_context.s5fi) - ' +
+            'COALESCE(excluded.universe_breadth, market_context.universe_breadth), 4))');
     });
 
     // The whole point of this table's write shape. Rows have been lost twice in

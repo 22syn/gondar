@@ -4,11 +4,12 @@
  * MIGRATION NOTE (slice 2 of 3, 2026-08-08): `setup_signals` was written by the
  * Smart pipeline on `main`. It moves here so the Lean scan owns it and Smart can
  * be retired. The GONDAR dashboard must not be able to tell the difference, so
- * the row shape, scoring, SQL, batch size and delete-first behaviour are all
- * reproduced EXACTLY as `main` had them.
+ * the row shape, scoring and batch size are reproduced EXACTLY as `main` had them.
+ * Rows are written first and the date's rows from older runs deleted last, so a
+ * failed insert never leaves the day empty.
  *
  * Why this table is written SEPARATELY from `lean_signals` rather than merged
- * into it: the Lean ingest does DELETE-first on `lean_signals` per scan_date
+ * into it: the Lean ingest replaces `lean_signals` per scan_date
  * (including the 23:45 settled-close refresh), so anything written there from
  * another path would be clobbered. Separate tables plus the dashboard's
  * read-time merge (dashboard/src/mergeSetup.ts) avoid the race entirely. That
@@ -117,9 +118,6 @@ export function buildSetupBatches(setupRows: SetupRow[], stamp: string): Batch[]
     ];
     if (setupRows.length === 0) return batches;
 
-    for (const d of [...new Set(setupRows.map((r) => r.scanDate))]) {
-        batches.push({ sql: 'DELETE FROM setup_signals WHERE scan_date = ?', params: [d] });
-    }
     for (let i = 0; i < setupRows.length; i += 7) {
         const slice = setupRows.slice(i, i + 7);
         const placeholders = slice.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
@@ -133,22 +131,26 @@ export function buildSetupBatches(setupRows: SetupRow[], stamp: string): Batch[]
             params,
         });
     }
+    for (const d of [...new Set(setupRows.map((r) => r.scanDate))]) {
+        batches.push({ sql: 'DELETE FROM setup_signals WHERE scan_date = ? AND ingested_at IS NOT ?', params: [d, stamp] });
+    }
     return batches;
 }
 
 /**
- * Ingest the setup signals. Silent no-op without CF_* env (local runs), and
- * swallows failures by design — see the module note.
+ * Ingest the setup signals. Never throws — see the module note. Returns false
+ * when a write failed or CF_* env is absent (local runs), so the caller can
+ * report it.
  *
  * Zero rows is a LEGITIMATE outcome here (some days nothing reaches a momentum
- * level), so unlike the RS ingest this still runs the delete, clearing any
- * stale rows for the date rather than leaving yesterday's signals standing.
+ * level), so unlike the RS ingest it still clears the date's older rows. The
+ * scan stops before this on low coverage, so zero is never a failed fetch.
  */
-export async function ingestSetupToD1(stocks: StockData[], scanDate: string): Promise<void> {
+export async function ingestSetupToD1(stocks: StockData[], scanDate: string): Promise<boolean> {
     const cfg = d1ConfigFromEnv();
     if (!cfg) {
         logger.info('📊 D1 setup ingest skipped (CF_* env not configured)');
-        return;
+        return false;
     }
     const setupRows = buildSetupRows(stocks, scanDate);
     const stamp = `setup-daily ${new Date().toISOString()}`;
@@ -156,17 +158,14 @@ export async function ingestSetupToD1(stocks: StockData[], scanDate: string): Pr
         for (const batch of buildSetupBatches(setupRows, stamp)) {
             await runBatch(batch, cfg);
         }
-        // Explicitly clear the date even when nothing qualified, so a day that
-        // goes quiet does not leave the previous run's signals on the dashboard.
         if (setupRows.length === 0) {
-            await runBatch(
-                { sql: 'DELETE FROM setup_signals WHERE scan_date = ?', params: [scanDate] },
-                cfg
-            );
+            await runBatch({ sql: 'DELETE FROM setup_signals WHERE scan_date = ?', params: [scanDate] }, cfg);
         }
         logger.info(`📊 D1 setup ingest: ${setupRows.length} rows for ${scanDate}`);
+        return true;
     } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         logger.error(`📊 D1 setup ingest failed (scan unaffected): ${message}`);
+        return false;
     }
 }
