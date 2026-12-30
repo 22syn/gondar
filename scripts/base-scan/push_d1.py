@@ -6,7 +6,8 @@ radar and the weekly base scan are two different methods and never share rows.
 The DDL below must stay identical to dashboard/schema.sql on the `stable` branch.
 
 Env: CF_API_TOKEN, CF_ACCOUNT_ID, D1_DATABASE_ID (the same secrets the daily
-D1 ingest uses). Idempotent: a re-run for the same scan_date replaces it.
+D1 ingest uses). Idempotent: a re-run for the same scan_date replaces it, and
+one that fails midway keeps the rows already stored.
 
     python push_d1.py out/base_scan_20261205.json [--dry-run]
 """
@@ -77,29 +78,37 @@ ROW_COLS = [
 
 
 def build_statements(payload: dict, ingested_at: str) -> list[tuple[str, list]]:
-    """DDL, then delete-first for the scan_date, then one INSERT per row (D1 caps 100 params/query)."""
+    """DDL, one upsert per row (D1 caps 100 params/query), then delete what this run did not write.
+
+    Deletes come last so a failed insert leaves the stored day in place. No rows: no delete.
+    """
     d = payload["asof"]
     stmts: list[tuple[str, list]] = [(sql, []) for sql in DDL]
-    stmts.append(("DELETE FROM base_scan WHERE scan_date = ?", [d]))
-    stmts.append(("DELETE FROM base_scan_meta WHERE scan_date = ?", [d]))
-    stmts.append(("DELETE FROM base_scan_series WHERE scan_date = ?", [d]))
     cols = ["scan_date", *ROW_COLS, "ingested_at"]
     marks = ",".join("?" for _ in cols)
-    insert = f"INSERT INTO base_scan ({','.join(cols)}) VALUES ({marks})"
+    insert = f"INSERT OR REPLACE INTO base_scan ({','.join(cols)}) VALUES ({marks})"
     for r in payload["rows"]:
         stmts.append((insert, [d, *[r.get(c) for c in ROW_COLS], ingested_at]))
     for tk, ser in (payload.get("series") or {}).items():
         stmts.append((
-            "INSERT INTO base_scan_series (scan_date,ticker,series) VALUES (?,?,?)",
+            "INSERT OR REPLACE INTO base_scan_series (scan_date,ticker,series) VALUES (?,?,?)",
             [d, tk, json.dumps(ser, separators=(",", ":"))],
         ))
     cov = payload["coverage"]
     stmts.append((
-        "INSERT INTO base_scan_meta (scan_date,summary,scanned,fetched,missing,base_near,ingested_at) "
+        "INSERT OR REPLACE INTO base_scan_meta (scan_date,summary,scanned,fetched,missing,base_near,ingested_at) "
         "VALUES (?,?,?,?,?,?,?)",
         [d, json.dumps(payload["summary"], ensure_ascii=False),
          cov["scanned"], cov["fetched"], cov["missing"], cov["base_near"], ingested_at],
     ))
+    if payload["rows"]:
+        stmts.append(("DELETE FROM base_scan WHERE scan_date = ? AND ingested_at IS NOT ?", [d, ingested_at]))
+        # no stamp column here: keep the tickers that base_scan still has for the date
+        stmts.append((
+            "DELETE FROM base_scan_series WHERE scan_date = ? "
+            "AND ticker NOT IN (SELECT ticker FROM base_scan WHERE scan_date = ?)",
+            [d, d],
+        ))
     return stmts
 
 

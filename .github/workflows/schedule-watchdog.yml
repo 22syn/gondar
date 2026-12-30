@@ -8,7 +8,8 @@ name: Schedule watchdog
 #   2. A branch/gate mistake stops a workflow from triggering (the `stable` gate class of
 #      bug already documented in daily-scan-lean.yml).
 #
-# This job checks each scheduled workflow is still active AND has run recently.
+# This job checks each scheduled workflow is still active, has run recently, and that its
+# latest completed run did not fail.
 #
 # KNOWN LIMIT: the watchdog is itself a scheduled workflow, so the 60-day inactivity
 # disable would take it down too. It is not self-protecting. It does catch cases 2 and any
@@ -62,7 +63,7 @@ jobs:
           # williams-r-snapshot.yml was removed here 2026-08-23 along with the workflow
           # itself: the Williams %R value is now computed in the Lean scan and stored in
           # D1, so there is no weekly capture left to police.
-          WORKFLOWS="daily-scan-lean.yml:4 weekly-stats-refresh.yml:10 weekly-analysis.yml:10"
+          WORKFLOWS="daily-scan-lean.yml:4 weekly-stats-refresh.yml:10 weekly-analysis.yml:10 watchlist-sync.yml:4 weekly-base-scan.yml:10 d1-snapshot.yml:4"
 
           PROBLEMS=""
           # Real newline: a literal "%0A" is re-encoded by --data-urlencode and shows up as text.
@@ -95,6 +96,12 @@ jobs:
               PROBLEMS="${PROBLEMS}• ${wf}: last run ${age_days}d ago (limit ${max_days}d)${NL}"
             fi
             echo "$wf: state=$state last_run=${age_days}d ago (limit ${max_days}d)"
+
+            conclusion=$(gh api "repos/$REPO/actions/workflows/$wf/runs?per_page=1&status=completed" --jq '.workflow_runs[0].conclusion // empty' 2>/dev/null || echo "unreadable")
+            case "$conclusion" in
+              ''|success|skipped|neutral) ;;
+              *) PROBLEMS="${PROBLEMS}• ${wf}: latest completed run: ${conclusion}${NL}" ;;
+            esac
           done
 
           # tv-sync.yml must have a run that started at or after Lean's last SUCCESSFUL
@@ -110,10 +117,10 @@ jobs:
             lean_age_hours=$(( (NOW - lean_epoch) / 3600 ))
 
             if [ "$lean_age_hours" -ge 1 ]; then
-              tv_last=$(gh api "repos/$REPO/actions/workflows/tv-sync.yml/runs?per_page=1" --jq '.workflow_runs[0].created_at // empty' 2>/dev/null || echo "")
+              tv_last=$(gh api "repos/$REPO/actions/workflows/tv-sync.yml/runs?per_page=1&status=success" --jq '.workflow_runs[0].created_at // empty' 2>/dev/null || echo "")
               if [ -z "$tv_last" ] || [ "$(date -u -d "$tv_last" +%s)" -lt "$lean_epoch" ]; then
-                PROBLEMS="${PROBLEMS}• tv-sync.yml: did not fire after Lean succeeded at ${lean_created}${NL}"
-                echo "tv-sync.yml: MISSING — Lean succeeded ${lean_age_hours}h ago, no tv-sync run since"
+                PROBLEMS="${PROBLEMS}• tv-sync.yml: did not fire or succeed after Lean succeeded at ${lean_created}${NL}"
+                echo "tv-sync.yml: MISSING — Lean succeeded ${lean_age_hours}h ago, no successful tv-sync run since"
               else
                 echo "tv-sync.yml: last_run=${tv_last} (at/after Lean's ${lean_created}) — OK"
               fi
@@ -128,9 +135,9 @@ jobs:
               printf '%s' "$PROBLEMS"
               echo "PROBLEMS_EOF"
             } >> "$GITHUB_OUTPUT"
-            echo "::error::Scheduled workflows are not running as expected"
+            echo "::error::Scheduled workflows are not running or succeeding as expected"
           else
-            echo "All scheduled workflows are active and recent."
+            echo "All scheduled workflows are active, recent and not failing."
           fi
 
       - name: Alert on Telegram
@@ -143,7 +150,7 @@ jobs:
           if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
             curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
               -d "chat_id=${TELEGRAM_CHAT_ID}" \
-              --data-urlencode "text=⏰ Radar schedule watchdog — a scheduled workflow has stopped running:
+              --data-urlencode "text=⏰ Radar schedule watchdog — a scheduled workflow has stopped running or is failing:
           ${PROBLEMS}
           Check GitHub Actions." >/dev/null
           else

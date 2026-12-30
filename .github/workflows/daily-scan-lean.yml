@@ -50,7 +50,7 @@ jobs:
       actions: read  # required by dawidd6/action-download-artifact for prior-run lookup
     # Hoist Cloudflare secrets to job-level env so step `if:` can gate on them.
     # (The `secrets` context is NOT available in step `if:`, but job `env` IS.)
-    # This keeps the job green until the secrets are configured.
+    # Without CF_API_TOKEN the ingest is skipped and the last step fails the run.
     env:
       CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
@@ -127,6 +127,7 @@ jobs:
           ls results/lean-*.json 2>/dev/null || echo "(none yet — first run or no prior artifact)"
 
       - name: Run Lean Radar
+        id: scan
         env:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -145,8 +146,9 @@ jobs:
         run: npm run start:lean
 
       # Ingest today's dashboard rows into Cloudflare D1. CF_* come from the
-      # job-level env; the `if:` gate keeps this green until the secrets exist.
+      # job-level env.
       - name: Ingest dashboard rows to D1
+        id: ingest
         if: success() && env.CF_API_TOKEN != ''
         run: |
           cd dashboard && npm ci
@@ -173,3 +175,10 @@ jobs:
             curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
               -d "chat_id=${TELEGRAM_CHAT_ID}&text=⚠️ 🪶 Lean Radar failed. Check GitHub Actions on stable branch."
           fi
+
+      # Last, so a failed database write never stops the ingest or the artifact upload.
+      - name: Fail the run if dashboard data was not written
+        if: always() && (steps.scan.outputs.d1_write_failed == 'true' || steps.ingest.outcome == 'failure' || env.CF_API_TOKEN == '')
+        run: |
+          echo "::error::Dashboard data was not fully written to D1 (failed write, failed ingest, or missing CF_API_TOKEN)."
+          exit 1

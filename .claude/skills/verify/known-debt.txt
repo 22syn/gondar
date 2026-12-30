@@ -39,7 +39,6 @@
 9 tsc tests/rvolCalculator.test.ts TS7006 Parameter 's' implicitly has an 'any' type.
 1 tsc tests/sectorRank.test.ts TS2834 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Consider adding an extension to the import path.
 1 tsc tests/sectorRank.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/utils/sectorRank.js'?
-1 tsc tests/sharedWatchlist.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/services/sharedWatchlist.js'?
 1 tsc tests/symbolMap.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/services/symbolMap.js'?
 1 tsc tests/telegramFormatter.test.ts TS2834 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Consider adding an extension to the import path.
 1 tsc tests/telegramFormatter.test.ts TS2835 Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../src/services/telegramBot.js'?

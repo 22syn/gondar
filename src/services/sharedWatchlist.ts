@@ -37,7 +37,13 @@ export function extractEntries(html: string): WatchlistEntry[] {
         }
     }
     if (end === -1) throw new Error('shared watchlist: malformed symbols array');
-    const arr = JSON.parse(html.slice(start, end + 1)) as unknown[];
+    let arr: unknown[];
+    try {
+        arr = JSON.parse(html.slice(start, end + 1)) as unknown[];
+    } catch {
+        // The parser's own message quotes the page, so it is not passed on.
+        throw new Error('shared watchlist: malformed symbols array');
+    }
     // "###Title" rows open a section; EXCHANGE:SYMBOL rows are the members. Drop the rest.
     const entries: WatchlistEntry[] = [];
     let section = '';
@@ -71,6 +77,8 @@ export interface SharedWatchlist {
     entries: WatchlistEntry[];
 }
 
+// Errors and logs here never include the list URL: CI logs may be public.
+
 /**
  * Only https TradingView share URLs may be fetched. `shareUrl` comes from config
  * (`watchlist-sources.json` / the `WATCHLIST_SOURCES_JSON` CI secret); this allowlist
@@ -81,13 +89,13 @@ export function assertAllowedUrl(url: string): void {
     try {
         parsed = new URL(url);
     } catch {
-        throw new Error(`shared watchlist: invalid URL: ${url}`);
+        throw new Error('shared watchlist: invalid URL');
     }
     const host = parsed.hostname.toLowerCase();
     const allowed =
         parsed.protocol === 'https:' && (host === 'tradingview.com' || host.endsWith('.tradingview.com'));
     if (!allowed) {
-        throw new Error(`shared watchlist: refusing to fetch non-TradingView URL: ${url}`);
+        throw new Error('shared watchlist: refusing to fetch non-TradingView URL');
     }
 }
 
@@ -125,7 +133,7 @@ async function fetchHtml(url: string): Promise<string> {
                 // deleted, moved) — retrying will not change it, so fail straight away
                 // rather than doubling the wait on a permanent condition.
                 throw new Error(
-                    `shared watchlist fetch HTTP ${res.status} — check the link is shared/public: ${url}`,
+                    `shared watchlist fetch HTTP ${res.status} — check the link is shared/public`,
                 );
             }
             return await res.text();
@@ -135,15 +143,15 @@ async function fetchHtml(url: string): Promise<string> {
             lastError = error;
             if (attempt < FETCH_ATTEMPTS) {
                 logger.warn(
-                    `Shared watchlist fetch attempt ${attempt}/${FETCH_ATTEMPTS} failed for ${url} ` +
-                        `(${error.name === 'TimeoutError' ? `timeout after ${FETCH_TIMEOUT_MS}ms` : error.message}) — retrying`,
+                    `Shared watchlist fetch attempt ${attempt}/${FETCH_ATTEMPTS} failed ` +
+                        `(${error.name === 'TimeoutError' ? `timeout after ${FETCH_TIMEOUT_MS}ms` : error.name}) — retrying`,
                 );
                 await sleep(RETRY_DELAY_MS);
             }
         }
     }
     throw new Error(
-        `shared watchlist fetch failed after ${FETCH_ATTEMPTS} attempts: ${url} (${lastError?.message ?? 'unknown'})`,
+        `shared watchlist fetch failed after ${FETCH_ATTEMPTS} attempts (${lastError?.name ?? 'unknown'})`,
     );
 }
 

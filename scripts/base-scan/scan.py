@@ -94,6 +94,7 @@ RS_WEEKS = 10
 STOP_IDEAL = 0.05
 STOP_MAX = 0.08
 MIN_DAILY_BARS = 200
+MAX_STALE_DAYS = 10              # last bar older than this (calendar days): trading stopped, not a holiday
 HISTORY_YEARS = 8                # download window (multi-year bases need this)
 RVOL_AVG_DAYS = 50
 LOW_LIQUIDITY_ADV = 20_000       # flag if 50-day average volume is below this
@@ -324,12 +325,22 @@ def slice_asof(df: pd.DataFrame, asof: pd.Timestamp, drop_partial: bool = True) 
         return out
     if drop_partial and len(out) >= 22:
         med = float(out["Volume"].iloc[-21:-1].median())
-        if med > 0 and float(out["Volume"].iloc[-1]) < med * 0.35:
-            # very thin last bar — likely a partial US session or a holiday print
+        last_vol = float(out["Volume"].iloc[-1])
+        if med > 0 and last_vol < med * 0.35:
+            # Thin alone is not partial: a closed half-day session is real. Drop only a bar
+            # dated today (may still be forming) or a recent zero-volume holiday print.
             today = pd.Timestamp.now().normalize()
-            if asof.normalize() >= today.normalize() - pd.Timedelta(days=1):
+            forming = out.index[-1].normalize() >= today
+            empty_print = last_vol == 0 and asof.normalize() >= today - pd.Timedelta(days=1)
+            if forming or empty_print:
                 out = out.iloc[:-1]
     return out
+
+
+def is_stale(df: pd.DataFrame, asof: pd.Timestamp) -> bool:
+    """No bar within MAX_STALE_DAYS of the scan date (halted, acquired or delisted)."""
+    daily = slice_asof(df, asof)
+    return daily.empty or (asof - daily.index[-1]).days > MAX_STALE_DAYS
 
 
 def sma(s: pd.Series, n: int) -> pd.Series:
@@ -1033,6 +1044,9 @@ def analyze_ticker(
     if recent_broke:
         # fell back to or under the pivot: neither a fresh breakout nor "not broken out yet"
         if close <= ceiling or pct > BREAKOUT_EXTEND_MAX:
+            return None
+        # already closed a week above the pivot before the fresh window: an old breakout
+        if (prior.loc[prior.index >= first_touch, "Close"] > ceiling).any():
             return None
         bucket = "breakout"
     else:
@@ -2009,7 +2023,7 @@ def main() -> None:
     for u in universe:
         tk = u["ticker"]
         df = data.get(tk)
-        if df is None or df.empty:
+        if df is None or df.empty or is_stale(df, asof):
             missing.append(tk)
             continue
         fetched += 1
