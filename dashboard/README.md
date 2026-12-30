@@ -11,6 +11,7 @@ Screens: signals (first screen), bases, market, TradingView lists, how it works.
 Under 900px the table becomes cards and the menu moves to the bottom. Each thing
 has one Hebrew name everywhere; `SIGNAL_META` and `COLS` in `public/app.js` hold
 the names, and the "how it works" screen builds its name table from them.
+`public/candles.js` draws every candle chart (stock panel and bases).
 
 ## Names that are deliberately still "Lean"
 
