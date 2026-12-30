@@ -78,25 +78,20 @@ monthsInConsolidation = tradingDaysSinceHigh / 21
 
 ---
 
-## Threshold Config Defaults
+## Momentum setup
 
-| Variable | Default | Used in |
-|----------|---------|---------|
-| `ATH_THRESHOLD_PCT` | 20 | nearAth |
-| `ATH_CLOSE_THRESHOLD_PCT` | 25 | nearAthClose |
-| `SMA21_TOUCH_THRESHOLD_PCT` | 3 | nearSMA21 |
-| `SMA21_CLOSE_THRESHOLD_PCT` | 5 | nearSMA21Close |
-| `CONSOLIDATION_MIN_MONTHS` | 6 | inConsolidationWindow |
-| `CONSOLIDATION_MAX_MONTHS` | 36 | inConsolidationWindow |
-| `CONSOLIDATION_CLOSE_MIN_MONTHS` | 4 | inConsolidationClose |
+Source: `src/utils/setup.ts` (`evaluateMomentumSetup`). The thresholds are constants there, not env variables; read them in the code, they are not repeated here.
 
-## Derived Booleans
+- RVOL in the setup means `projectedRvol`, else `rvol`.
+- `full`: `rvolPass`, `stage2`, `pivotBreakout`, `aboveGapAvwap` and `momentumGate` all true, plus at least one of `tightness`, `antsAccumulation`, `bigMoveToday` or very high RVOL.
+- `close`: a lower RVOL bar, `momentumGate` and `pivotBreakout`. Does not need `stage2`.
+- `recovery`: not `full` and not `stage2`; price above a rising SMA50, `pivotBreakout`, `aboveGapAvwap` and a higher RVOL bar than `full`.
+- `lowRiskEntry` (distance from SMA21) gates no level. It feeds the score penalty and the gold-tier check in `championScore.ts`.
 
-```
-nearAth               = |pctFromAth| ≤ 20
-nearAthClose          = !nearAth AND |pctFromAth| ≤ 25
-inConsolidationWindow = months ≥ 6 AND months ≤ 36
-inConsolidationClose  = !window AND months ≥ 4 AND months < 6
-nearSMA21             = |lastPrice - sma21| / sma21 * 100 ≤ 3
-nearSMA21Close        = !nearSMA21 AND pctDiff ≤ 5
-```
+## Config variables
+
+| Variable | Effect |
+|---|---|
+| `SMA21_TOUCH_THRESHOLD_PCT` | Only the "SMA21 Touch" tag |
+| `MIN_RVOL`, `TOP_N`, `PRICE_CHANGE_THRESHOLD` | Only the RVOL lists kept in the JSON history (`rvolCalculator.ts`), not the Telegram report |
+| `ATH_THRESHOLD_PCT`, `SMA21_CLOSE_THRESHOLD_PCT`, `CONSOLIDATION_*` | Read by `src/config/index.ts` but used nowhere |

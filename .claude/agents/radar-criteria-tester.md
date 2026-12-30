@@ -34,48 +34,31 @@ If the request is ambiguous, ask ONE clarifying question. Otherwise proceed.
 
 ### 1. Locate data
 ```bash
-# Smart Radar scan snapshots
-ls ~/.gemini/antigravity/projects/smart-volume-radar/results/scan-*.json | sort | tail -90
-
-# Lean Radar snapshots (if testing Lean changes)
-ls ~/.gemini/antigravity/projects/smart-volume-radar/results/lean-*.json | sort | tail -90
-
-# Monitor list (alert state machine — contains every Full/Recovery/Close firing
-# across history with their resolved status + outcome price)
-cat ~/.gemini/antigravity/projects/smart-volume-radar/results/monitor-list.json
+# From the repo root. scan-*.json and lean-*.json are gitignored and may be absent.
+ls results/scan-*.json results/lean-*.json 2>/dev/null | sort | tail -90
+ls results/monitor-list.json
 ```
+If there are too few snapshots for the window, stop and say so. Do not estimate.
 
-### 2. Pick the right analysis script for the change
+### 2. Pick the script
 
-The project has several pre-built backtesting scripts. Pick the one that
-matches the change shape:
-
-| Change type | Script |
+| Change type | Script (on `main`) |
 |---|---|
-| Criterion in/out / weight change | `scripts/analyze-criteria-importance.ts` |
-| Stop strategy / hold horizon | `scripts/backtest-watchlist.ts` |
-| Coverage / missed movers | `scripts/analyze-60d-coverage.ts` |
-| Lean signal conversion | `scripts/analyze-silent-watchlist-conversion.ts` |
-| Per-day breakouts only | `scripts/retro-breakouts-only.ts` |
-| Per-day near-pivot only | `scripts/retro-near-pivot-only.ts` |
-| Window-comparison (60d vs 1y) | run `analyze-60d-coverage.ts` twice with `--from/--to` |
+| Setup criteria, hold horizon, stops | `scripts/backtest-watchlist.ts` (`--from`, `--to`) |
+| Which criteria predicted returns | `scripts/analyze-criteria-importance.ts` (no date flags; writes `results/criteria-importance.csv`; never pass `--telegram` or set `WEEKLY_ANALYSIS=1`, both send) |
 
-Most scripts accept `--from YYYY-MM-DD --to YYYY-MM-DD`.
+Lean changes live on `stable`: use a worktree of `origin/stable` and the scripts there.
 
-### 3. Run the analysis
+### 3. Run it in a throwaway worktree
 
-Use the pattern from the empirical reference doc:
-`~/cabinet/knowledge/reference/smart-volume-radar-criteria-empirical.md`
+Never edit `src/` in the shared checkout: another session may be using it.
+`git worktree add --detach <tmp dir> HEAD`, run `npm ci` there, run BEFORE, apply the change there, run AFTER:
 
-For criterion changes, run BEFORE and AFTER versions and compare:
 ```bash
-# BEFORE
-BACKTEST_MODE=1 npx tsx scripts/analyze-60d-coverage.ts --from 2026-02-22 --to 2026-05-22 --out outputs/critester-before
-
-# AFTER (with the proposed change applied — usually requires temp-editing setup.ts)
-# Then:
-BACKTEST_MODE=1 npx tsx scripts/analyze-60d-coverage.ts --from 2026-02-22 --to 2026-05-22 --out outputs/critester-after
+TELEGRAM_ALERTS=off BACKTEST_MODE=1 npx tsx scripts/backtest-watchlist.ts --from <date> --to <date>
 ```
+
+The run needs network and `GOOGLE_SHEET_ID`. If either is missing, report that no test ran. Remove the worktree afterwards.
 
 ### 4. Compare and decide
 
@@ -132,20 +115,9 @@ Plus risk warnings:
 {If REJECT: what alternative might work}
 ```
 
-## Empirical guardrails (reference, do not ignore)
+## Prior findings
 
-These findings are validated and should inform your recommendations:
-
-| Finding | Source | Direction |
-|---|---|---|
-| `pivotBreakout` is dominant: +20.4% lift (60d), +62.8% (1y) | criteria-empirical.md | Keep / boost |
-| `lowRiskEntry` is anti-predictive: −25.6% lift (60d), −65.3% (1y) | criteria-empirical.md | Drop / invert |
-| Graduation event (Close→Full) gives +24.3% median | 2026-05-05 study | Surface explicitly |
-| Aerospace & Defense: −9.8% median, 24% hit | 60d study | Strong sector gate candidate |
-| Stage2 / tightness / antsAccumulation FLIP sign between 60d ↔ 1y | window comparison | Don't change weights blindly |
-| Sweet spot hold = 2-4 weeks (+15.3% median) | 60d study | Set TP at ~4 weeks |
-
-If a proposed change conflicts with these, FLAG it loudly.
+Read `~/cabinet/knowledge/reference/smart-volume-radar-criteria-empirical.md` before recommending, and flag any conflict with it. Check `src/utils/setup.ts` first: a proposed change may already be in place. Report only what this run produced; you have no expected result.
 
 ## Failure modes
 
@@ -162,22 +134,5 @@ If a proposed change conflicts with these, FLAG it loudly.
 - `~/cabinet/projects/smart-volume-radar/decisions-log.md`
 - `~/cabinet/outputs/2026-05-11-svr-60d-deep-analysis.md`
 - `~/cabinet/outputs/2026-05-11-svr-window-comparison-60d-vs-1y.md`
-
-## Three canonical test scenarios (you should pass all)
-
-### Scenario 1: "Drop lowRiskEntry from Full Setup"
-Expected output: 60d window shows alert count rises (more Fulls when gate
-is relaxed), median return rises by ~20 percentage points (it was dragging),
-sector concentration shifts toward Semi/AI. Recommendation: SHIP with low risk.
-
-### Scenario 2: "Lower MIN_RVOL to 1.5 globally"
-Expected: alert count surges (more low-vol breakouts pass), median falls
-(more noise), hit rate drops. Recommendation: REJECT — too noisy unless
-combined with stricter criteria.
-
-### Scenario 3: "Add sector gate: skip A&D"
-Expected: alert count falls ~10-15% (A&D is ~55 of 470 alerts in 60d),
-median rises (kills the −9.8% cohort), hit rate rises. Recommendation:
-SHIP — clean win.
 
 When invoked, follow the workflow above strictly. Be decision-grade, not exhaustive.

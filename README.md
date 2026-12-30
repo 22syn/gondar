@@ -47,8 +47,9 @@ Secrets live in Infisical; `infisical run -- <command>` injects them without pri
 
 ## Setup signals
 
-- **Full Setup 🎯**: RVOL ≥ `MIN_RVOL` and near SMA21 and near the 52-week high and inside the consolidation window.
-- **Close Setup 👀**: RVOL ≥ `MIN_RVOL` and each of the three criteria is at least "close".
+- **Full**: strong volume in an uptrend, at a breakout, with momentum and at least one quality sign.
+- **Close**: volume, momentum and a breakout, without the rest.
+- **Recovery**: a breakout before the long-term trend has turned up.
 
 Single source of truth: `src/utils/setup.ts`. Formulas: [knowledge/calculations.md](.claude/knowledge/calculations.md).
 

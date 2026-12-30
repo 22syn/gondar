@@ -1,5 +1,7 @@
 # Plan: Smart Volume Radar — Momentum Edition (revised, post-discovery)
 
+> Historical plan. Do not execute. Current criteria: `src/utils/setup.ts`.
+
 ## Context
 Add a **Stage 2 Momentum Breakout** scoring layer to the scanner (Intel / AMKR / MXL pattern). The existing tag system (SMA21 Touch / Pullback 15% / 1M Breakout) and entry-path system (green / pullback / sma21) keep working unchanged — momentum is an **additive orthogonal scoring layer**. Telegram and stored results are extended, not replaced.
 

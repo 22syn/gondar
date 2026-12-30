@@ -11,7 +11,7 @@ Compares APIs that provide pre-calculated technical indicators vs. local calcula
 | **RVOL** | Partial | Twelve Data Quote | `volume / average_volume` from quote endpoint |
 | **RSI** | ✅ Yes | Twelve Data, Alpha Vantage, Finnhub | Pre-calculated |
 | **SMA21** | ✅ Yes | Twelve Data, Alpha Vantage, Finnhub | Pre-calculated |
-| **ATH** | Partial | Twelve Data Quote (52w high) | True ATH: calculate from history; 52w high is a common proxy |
+| **ATH** | Partial | Calculated from closes | We use the close-based 52w high; the quote's 52w high is intraday, so it is not used |
 
 ---
 
@@ -24,7 +24,7 @@ Compares APIs that provide pre-calculated technical indicators vs. local calcula
 | RSI | `GET /rsi` | `?symbol=AAPL&interval=1day&time_period=14` |
 | SMA21 | `GET /sma` | `?symbol=AAPL&interval=1day&time_period=21&series_type=close` |
 | RVOL | From `GET /quote` | `rvol = volume / average_volume` |
-| 52w High (ATH proxy) | From `GET /quote` | `fifty_two_week.high` |
+| 52w High (ATH proxy) | From `GET /time_series` | Highest close; the quote's `fifty_two_week.high` is intraday and not used |
 
 **Pros:** Already integrated, free tier, RSI/SMA/RVOL/52w high all available
 **Cons:** Rate limits on free tier; 52w high ≠ true all-time high
@@ -45,7 +45,7 @@ Compares APIs that provide pre-calculated technical indicators vs. local calcula
 
 ---
 
-## 3. Finnhub (already used for news)
+## 3. Finnhub (already used for fundamentals)
 
 **Env var:** `FINNHUB_API_KEY`
 
@@ -55,7 +55,7 @@ Compares APIs that provide pre-calculated technical indicators vs. local calcula
 | Quote | `/quote` — volume, price, etc. |
 | Candles | `/stock/candle` — OHLCV for custom calculations |
 
-**Pros:** Single key for news + indicators
+**Pros:** Single key for fundamentals + indicators
 **Cons:** Need to verify exact indicator params and rate limits per plan
 
 ---
@@ -74,14 +74,8 @@ RVOL is always calculated from raw volume, regardless of data source.
 
 ## Current Implementation
 
-| Scenario | RSI | SMA21 | RVOL | ATH/52w |
-|----------|-----|-------|------|---------|
-| **Yahoo primary** | Fetched from Twelve Data* | Fetched from Twelve Data* | Calculated | Calculated from 5y history |
-| **Twelve Data fallback** | Fetched | Fetched | From quote | 52w high from quote |
-
-\* When `USE_FETCHED_INDICATORS` is not `false` and `TWELVE_DATA_API_KEY` is set.
-
-**Config:**
-- `USE_FETCHED_INDICATORS` — Set to `false` to always calculate RSI/SMA locally (default: `true`)
-
-**Recommendation:** Keep `TWELVE_DATA_API_KEY` set and `USE_FETCHED_INDICATORS=true`. Yahoo remains primary data source; Twelve Data provides pre-calculated indicators.
+| Path | RSI, SMA21 | RVOL | 52w high |
+|---|---|---|---|
+| Classic scan, Yahoo (`fetchYahooChartAsOfDate`) | Calculated locally | Calculated | Close-based, from history |
+| Live Yahoo fetch (`fetchFromYahooChart`) | Twelve Data if its key is set and `USE_FETCHED_INDICATORS` is not `false`; else calculated | Calculated | Close-based, from history |
+| Twelve Data fallback (`fetchFromTwelveData`) | Fetched | From quote | Close-based, from `time_series` |
