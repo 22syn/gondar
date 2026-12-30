@@ -80,11 +80,25 @@ jobs:
         with:
           workflow: daily-scan-lean.yml
           workflow_conclusion: success
-          path: results/
+          path: ${{ runner.temp }}/previous/
           if_no_artifact_found: warn
           # Skip artifacts from THIS run's own workflow_dispatch invocations
           # if we're in a re-run (avoid downloading our own pending upload).
           allow_forks: false
+
+      # Advisory like the download above: without it only the Graduated section
+      # is empty. Kept outside results/, so nothing unreadable is uploaded again.
+      - name: Decrypt previous snapshot
+        continue-on-error: true
+        env:
+          ARTIFACT_KEY: ${{ secrets.ARTIFACT_KEY }}
+        run: |
+          [ -d "$RUNNER_TEMP/previous" ] || exit 0
+          node scripts/artifact-crypt.mjs decrypt "$RUNNER_TEMP/previous"
+          mkdir -p results
+          for d in "$RUNNER_TEMP"/previous/lean-radar-*/; do
+            if [ -d "$d" ]; then mv "$d" results/; fi
+          done
 
       # dawidd6/action-download-artifact extracts each artifact into a
       # subfolder named after the artifact (results/lean-radar-12/lean-...).
@@ -120,7 +134,12 @@ jobs:
           # 23:45 UTC refresh run: recompute with settled closes but do NOT
           # re-send the Telegram report (DRY_RUN only gates the send).
           DRY_RUN: ${{ github.event.schedule == '45 23 * * 1-5' && '1' || '' }}
-        run: npm run start:lean
+        run: |
+          mkdir -p results
+          npm run start:lean > results/run-log.txt 2>&1 || {
+            echo "::error::The scan failed. Details: run-log.txt in the encrypted artifact."
+            exit 1
+          }
 
       # Ingest today's dashboard rows into Cloudflare D1. CF_* come from the
       # job-level env; the `if:` gate keeps this green until the secrets exist.
@@ -145,6 +164,15 @@ jobs:
             --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
             --data-urlencode "text=Gondar ${DATE}: ${HI} בשכנוע גבוה · ${TOT} סיגנלים → https://radar-dashboard-c9o.pages.dev"
 
+      # Artifacts and logs of a public repository are open to anyone, so uploads
+      # are encrypted (scripts/artifact-crypt.mjs) and detailed output goes to a
+      # file inside the encrypted artifact, not to the log. No key: no upload.
+      - name: Encrypt results
+        if: success() || failure()
+        env:
+          ARTIFACT_KEY: ${{ secrets.ARTIFACT_KEY }}
+        run: node scripts/artifact-crypt.mjs encrypt "$RUNNER_TEMP/enc" results/
+
       # Persist the full per-run snapshot (lean-{date}.json + raw scan files)
       # as a year-retained artifact for retrospective debugging.
       - name: Upload Gondar artifacts
@@ -152,7 +180,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lean-radar-${{ github.run_number }}
-          path: results/
+          path: ${{ runner.temp }}/enc/
+          compression-level: 0  # already compressed
           retention-days: 365
           if-no-files-found: warn
 
