@@ -18,14 +18,17 @@ export interface Batch { sql: string; params: unknown[]; }
 const COLS = '(scan_date,ticker,region,sector,signal,signals,signal_count,rvol,ath_pct,day_pct,stage2,dist_pivot,score,price,wr14,avwap_ath_pct,w_stage,tech_tags,ingested_at)';
 
 /**
- * Delete-first batches: one DELETE per distinct scan_date in `rows`, so a
+ * One DELETE per distinct scan_date in `rows`, for rows of any other run, so a
  * re-run of the same trading day fully replaces the earlier run — including
  * tickers that fired earlier but no longer fire (stale closes, late Yahoo
  * data). The DB keeps exactly one run per trading day: the most recent.
+ * Sent after the inserts: one that fails must not leave the day empty.
  */
-export function buildDeleteBatches(rows: Row[]): Batch[] {
+export function buildDeleteBatches(rows: Row[], ingestedAt: string): Batch[] {
   const dates = [...new Set(rows.map((r) => r.scanDate))].sort();
-  return dates.map((d) => ({ sql: 'DELETE FROM lean_signals WHERE scan_date = ?', params: [d] }));
+  return dates.map((d) => ({
+    sql: 'DELETE FROM lean_signals WHERE scan_date = ? AND ingested_at IS NOT ?', params: [d, ingestedAt],
+  }));
 }
 
 // batchSize 5: D1 caps at 100 bound params/query; 19 cols × 5 = 95 (× 6 would be 114 and fail).
@@ -48,7 +51,18 @@ export function buildUpsertBatches(rows: Row[], ingestedAt: string, batchSize = 
 
 export interface D1Config { accountId: string; databaseId: string; apiToken: string; }
 
+/** One retry: every statement here is idempotent. "duplicate column" is an expected answer, not a failure. */
 async function runBatch(batch: Batch, cfg: D1Config): Promise<void> {
+  try {
+    await sendBatch(batch, cfg);
+  } catch (e) {
+    if (/duplicate column/i.test((e as Error).message)) throw e;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await sendBatch(batch, cfg);
+  }
+}
+
+async function sendBatch(batch: Batch, cfg: D1Config): Promise<void> {
   const url = `https://api.cloudflare.com/client/v4/accounts/${cfg.accountId}/d1/database/${cfg.databaseId}/query`;
   const res = await fetch(url, {
     method: 'POST',
@@ -150,6 +164,6 @@ export async function ingestSeries(entries: SeriesEntry[], cfg: D1Config): Promi
 
 export async function ingestRows(rows: Row[], cfg: D1Config, ingestedAt?: string): Promise<void> {
   const stamp = ingestedAt ?? new Date().toISOString();
-  for (const batch of buildDeleteBatches(rows)) await runBatch(batch, cfg);
   for (const batch of buildUpsertBatches(rows, stamp)) await runBatch(batch, cfg);
+  for (const batch of buildDeleteBatches(rows, stamp)) await runBatch(batch, cfg);
 }

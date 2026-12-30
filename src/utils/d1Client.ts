@@ -34,13 +34,26 @@ export function d1ConfigFromEnv(): D1Config | null {
 }
 
 /**
- * Execute one SQL batch against D1.
+ * Execute one SQL batch against D1, retrying a failed request once. Every
+ * statement sent through here is idempotent, so a repeat is safe even when the
+ * first request was applied and only its answer was lost. "duplicate column" is
+ * the expected answer to a repeated ALTER, so it is not retried.
  *
  * Throws on failure — callers decide whether that is fatal. For scan ingests it
  * is NOT: the Telegram report has already gone out by then, so a D1 outage must
  * never fail the scan.
  */
 export async function runBatch(batch: Batch, cfg: D1Config): Promise<void> {
+    try {
+        await sendBatch(batch, cfg);
+    } catch (err) {
+        if (/duplicate column/i.test((err as Error).message)) throw err;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await sendBatch(batch, cfg);
+    }
+}
+
+async function sendBatch(batch: Batch, cfg: D1Config): Promise<void> {
     const url = `https://api.cloudflare.com/client/v4/accounts/${cfg.accountId}/d1/database/${cfg.databaseId}/query`;
     const res = await fetch(url, {
         method: 'POST',
