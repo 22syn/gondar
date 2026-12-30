@@ -48,6 +48,11 @@
       {
         "ticker": "AER",
         "signalDate": "2026-12-29"
+      },
+      {
+        "ticker": "ZURN",
+        "signalDate": "2026-12-30",
+        "exchange": "SIX"
       }
     ],
     "Lean Radar - Creep": [
