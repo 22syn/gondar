@@ -1789,7 +1789,8 @@ function renderWatchlist(state, todayRows, todayDate) {
     const body = rows.length
       ? rows.map((r) => {
         // A sync after midnight can date an entry one day past the scan.
-        const age = todayDate ? Math.max(0, daysBetween(r.signalDate, todayDate) ?? 0) : null;
+        const days = todayDate ? daysBetween(r.signalDate, todayDate) : null;
+        const age = days == null ? null : Math.max(0, days);
         // 14 days without a fresh flag = auto-pruned on the next sync.
         const ageCell = age == null
           ? '—'
