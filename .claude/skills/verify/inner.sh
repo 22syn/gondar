@@ -36,6 +36,14 @@ if (!mac) {
   if (why !== "EROFS" && why !== "EACCES") stop("write access to kernel settings", why);
   console.log(`blocked: write access to kernel settings -> ${why}`);
 }
+if (mac) {
+  // Linux has a private PID namespace, so there is nothing outside to signal there, and no launchctl.
+  // PID 0 or 1 would not be the outside server: 0 signals the whole process group, run.sh included.
+  const pid = Number(env.OUTSIDE_PID);
+  if (!(pid > 1)) stop("signal to a process outside the sandbox", "no PID was passed in");
+  file("signal to a process outside the sandbox", "EPERM", () => process.kill(pid, "SIGTERM"));
+  file("run of launchctl", "EPERM", () => require("node:child_process").execFileSync("/bin/launchctl", ["getenv", "X"], { stdio: "ignore" }));
+}
 connect("connect 1.1.1.1:443", WANT.internet, "1.1.1.1", 443)
   .then(() => connect("connect 127.0.0.1:9", LOCAL, "127.0.0.1", 9))
   .then(() => connect("connect 127.0.0.1:54321", LOCAL, "127.0.0.1", 54321))
