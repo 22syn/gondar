@@ -129,7 +129,8 @@ const COLS = [
 ];
 
 const SCORE_BUCKETS = [-Infinity, 40, 55, 70, 85, Infinity];
-const SCORE_LABELS  = ['<40', '40-55', '55-70', '70-85', '85+'];
+// U+200E: canvas text inherits the page's RTL direction and would mirror "<40" and "85+".
+const SCORE_LABELS  = ['<40', '40-55', '55-70', '70-85', '85+'].map((l) => `\u200E${l}\u200E`);
 
 /** Weekday labels, Sunday-first, Hebrew abbreviated */
 const WEEKDAY_LABELS = ['אח', 'שנ', 'של', 'רב', 'חמ', 'שש', 'שב'];
@@ -142,6 +143,10 @@ let allRows = [];
 let summaryDays = [];
 /** @type {string|null} */
 let selectedDate = null;
+/** Counts day loads, so a late answer for a day no longer selected is dropped. */
+let dayRequest = 0;
+/** Message shown instead of the table while the selected day failed to load. */
+let dayError = null;
 // Default sort is RS, not Score. Over the 2-year study RS spans 67.9%→75.1%
 // win and +8.3%→+17.9% median while Score is nearly flat (67.5%→70.9%), and
 // the 2026-08-03 forward-return study found Score carries no information once
@@ -564,6 +569,7 @@ function renderChart() {
   }
 
   if (chart) { chart.destroy(); chart = null; }
+  if (typeof Chart === 'undefined') return; // the table and watchlist must not depend on the CDN
 
   const ctx = $('#dist-chart').getContext('2d');
   chart = new Chart(ctx, {
@@ -645,6 +651,8 @@ function captureDialogFocus(dialog, returnTo) {
   dialog._returnFocusTo = returnTo instanceof HTMLElement ? returnTo : null;
   (focusablesIn(dialog)[0] ?? dialog).focus();
 
+  // A panel re-opened in place (row → history) must not leave its old trap behind.
+  if (dialog._trapHandler) document.removeEventListener('keydown', dialog._trapHandler, true);
   dialog._trapHandler = (e) => {
     if (e.key !== 'Tab') return;
     const items = focusablesIn(dialog);
@@ -840,7 +848,15 @@ function renderTable() {
   // A ticker search with no rows on this day is the exact case the old search
   // dead-ended on. Offer the cross-day lookup instead of "אין תוצאות".
   const q = ($('#search').value || '').trim().toUpperCase();
-  if (vr.length === 0 && !hiddenNearCount && q) {
+  const filteredOut = q && allRows.some((r) => (r.ticker || '').toUpperCase().includes(q));
+  if (dayError) {
+    $('#row-count').textContent = '';
+    hideTickerMiss();
+    showState(dayError);
+  } else if (vr.length === 0 && !hiddenNearCount && filteredOut) {
+    hideTickerMiss();
+    showState(`יש התאמה ל-${q} בסריקה של ${selectedDate}, אבל סינון פעיל מסתיר אותה`);
+  } else if (vr.length === 0 && !hiddenNearCount && q) {
     showState(null);
     showTickerMiss(q);
   } else {
@@ -944,7 +960,7 @@ function renderTable() {
     if (tr.dataset.i === undefined) return;
     const idx = parseInt(tr.dataset.i, 10);
     tr.addEventListener('click', () => openDeepDive(vr[idx], tr));
-    tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') openDeepDive(vr[idx], tr); });
+    tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDeepDive(vr[idx], tr); } });
   });
 
   /* — mobile card list — */
@@ -965,13 +981,16 @@ function renderTable() {
         data-grad="${grad}"
         tabindex="0"
         role="button"
-        aria-label="${r.ticker}, ציון ${sc ?? '—'}"
+        aria-label="${esc(r.ticker)}, ציון ${sc ?? '—'}"
       >
         <div class="sc-top">
-          <span class="sc-ticker">${r.ticker || ''}</span>
+          <span class="sc-ticker">${esc(r.ticker || '')}</span>
           <span class="sc-score-badge" style="background:${scBg};color:${scClr}">Score ${sc ?? '—'}${delta}</span>
         </div>
         <div class="sc-badges">${signalBadgesHTML(r)}</div>
+        ${r.w_stage != null || tagList(r).length
+          ? `<div class="sc-tech">${r.w_stage != null ? `<span>שלב ${stageHTML(r.w_stage)}</span>` : ''}<span>${tagsHTML(r)}</span></div>`
+          : ''}
         <div class="sc-grid">
           <div class="sc-kv"><span class="sc-k">RVOL</span><span class="sc-v">${fmtRvol(r.rvol)}</span></div>
           <div class="sc-kv"><span class="sc-k">יום%</span><span class="sc-v ${fmtPctClass(r.day_pct)}">${fmtPct(r.day_pct)}</span></div>
@@ -987,7 +1006,7 @@ function renderTable() {
   cardList.querySelectorAll('.signal-card').forEach((card) => {
     const idx = parseInt(card.dataset.i, 10);
     card.addEventListener('click', () => openDeepDive(vr[idx], card));
-    card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') openDeepDive(vr[idx], card); });
+    card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDeepDive(vr[idx], card); } });
   });
 }
 
@@ -1171,7 +1190,8 @@ function openDeepDive(r, opener = null) {
     ['ATH%',   fmtPct(r.ath_pct)],
     ['vs AVWAP', fmtPct(r.avwap_ath_pct)],
     ['יום%',   fmtPct(r.day_pct)],
-    ['לפיבוט', r.dist_pivot != null ? fmtPct(r.dist_pivot) : '—'],
+    // dist_pivot is stored as "% still below the pivot" (0 once broken out); shown with the bases tab's sign.
+    ['מרחק מהפיבוט', r.dist_pivot == null ? '—' : r.dist_pivot > 0 ? fmtPct(-r.dist_pivot) : 'מעל הפיבוט'],
     ['מחיר',   fmtPrice(r.price)],
     ['Stage2', r.stage2 ? `${iconHTML('check')}כן` : `${iconHTML('close')}לא`],
     ['שלב',    r.w_stage == null ? '—' : stageHTML(r.w_stage)],
@@ -1417,30 +1437,53 @@ function tickerHistoryHTML(h) {
     </a>`;
 }
 
+/** A price ratio this large between two dates may be a split rather than a move. */
+const SPLIT_RATIO = 1.8;
+
 /**
  * "What has it done since the signal I picked."
  *
  * Pure so it can be tested without a DOM: returns a state plus the numbers,
- * and the renderer decides how to phrase it. Both prices come from the same
- * StockData.lastPrice pipeline (lean_signals.price for the appearance,
- * rs_daily.price for today), so they share one raw scale per ticker — agorot
- * for .TA — and dividing them is safe. Never mix in a differently-scaled quote.
+ * and the renderer decides how to phrase it. Stored prices are raw, so a split
+ * (or a unit change) between the two dates distorts their ratio. The candle
+ * series is adjusted: it supplies the signal-day price, and today's price too
+ * when it reaches that date. Where the two sides cannot be matched, a jump
+ * beyond SPLIT_RATIO is flagged, and a fall of that size shows no percent.
  *
  * @param {{scan_date: string, price: ?number}} pick - the chosen appearance
  * @param {?number} latestPrice
  * @param {?string} latestDate
+ * @param {?{d: string[], c: number[]}} [series] - daily closes of the ticker
  */
-function buildSinceSignal(pick, latestPrice, latestDate) {
+function buildSinceSignal(pick, latestPrice, latestDate, series) {
   if (!pick || pick.price == null) return { state: 'no-then' };
   // rs_daily.price only started filling 2026-08-17; before that there is
   // genuinely no "today" to compare against, and saying so beats a 0%.
   if (latestPrice == null || !latestDate) return { state: 'no-now', then: pick.price };
   if (!(pick.price > 0)) return { state: 'no-then' };
+
+  const closeOn = (date) => {
+    const i = series?.d?.indexOf(date) ?? -1;
+    return i >= 0 && series.c[i] > 0 ? series.c[i] : null;
+  };
+  const adjusted = closeOn(pick.scan_date);
+  const then = adjusted ?? pick.price;
+  let now = latestPrice;
+  let split = false;
+  let fell = false;
+  if (adjusted != null && series.d[series.d.length - 1] === latestDate && closeOn(latestDate) != null) {
+    now = closeOn(latestDate);
+  } else {
+    const ratio = latestPrice / ((adjusted != null && series.c[series.c.length - 1]) || pick.price);
+    fell = ratio < 1 / SPLIT_RATIO;
+    split = fell || ratio > SPLIT_RATIO;
+  }
   return {
     state: 'ok',
-    then: pick.price,
-    now: latestPrice,
-    pct: (latestPrice / pick.price - 1) * 100,
+    then,
+    now,
+    pct: fell ? null : (now / then - 1) * 100,
+    split,
     days: daysBetween(pick.scan_date, latestDate),
     from: pick.scan_date,
     to: latestDate,
@@ -1448,10 +1491,10 @@ function buildSinceSignal(pick, latestPrice, latestDate) {
 }
 
 /** Render the comparison into #th-since. */
-function renderSinceSignal(pick, latestPrice, latestDate) {
+function renderSinceSignal(pick, latestPrice, latestDate, series) {
   const el = $('#th-since');
   if (!el) return;
-  const r = buildSinceSignal(pick, latestPrice, latestDate);
+  const r = buildSinceSignal(pick, latestPrice, latestDate, series);
 
   if (r.state === 'no-then') {
     el.className = 'th-since is-empty';
@@ -1461,8 +1504,7 @@ function renderSinceSignal(pick, latestPrice, latestDate) {
     el.innerHTML = `${iconHTML('help')}אין מחיר עדכני למנייה הזאת — `
       + `מחיר יומי נשמר רק מ-17.08.2026 ואילך`;
   } else {
-    const cls = r.pct >= 0 ? 'up' : 'down';
-    el.className = `th-since is-${cls}`;
+    el.className = r.pct == null ? 'th-since' : `th-since is-${r.pct >= 0 ? 'up' : 'down'}`;
     el.innerHTML = `
       <div class="th-since-head">${iconHTML('straighten')}מאז ההופעה ב-${esc(r.from)}</div>
       <div class="th-since-grid">
@@ -1470,7 +1512,8 @@ function renderSinceSignal(pick, latestPrice, latestDate) {
         <div><span class="th-since-k">מחיר ב-${esc(r.to)}</span><span class="th-since-v">${fmtPrice(r.now)}</span></div>
         <div><span class="th-since-k">שינוי</span><span class="th-since-v th-since-pct">${fmtPct(r.pct)}</span></div>
         <div><span class="th-since-k">ימים</span><span class="th-since-v">${r.days ?? '—'}</span></div>
-      </div>`;
+      </div>
+      ${r.split ? `<p class="th-since-split">${iconHTML('warning')}ייתכן פיצול, בדוק בגרף</p>` : ''}`;
   }
   el.hidden = false;
 }
@@ -1524,14 +1567,21 @@ async function openTickerHistory(raw) {
   // inside a 460px panel with overflow-x:auto, i.e. behind a horizontal
   // scrollbar, so every click landed on the row and navigated away instead.
   const byDate = new Map((h.appearances || []).map((r) => [r.scan_date, r]));
-  const pick = (el) => {
+  // Without the series the comparison still works, with the split check only.
+  const seriesReady = fetch(`/api/signal-series?ticker=${encodeURIComponent(h.ticker)}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  const pick = async (el) => {
     panel.querySelectorAll('.th-row').forEach((r) => r.classList.remove('is-picked'));
     el.classList.add('is-picked');
-    renderSinceSignal(byDate.get(el.dataset.pick), h.latest_price, h.latest_price_date);
+    const series = await seriesReady;
+    if (!el.isConnected) return; // the panel moved on while loading
+    renderSinceSignal(byDate.get(el.dataset.pick), h.latest_price, h.latest_price_date, series);
   };
   panel.querySelectorAll('.th-row').forEach((el) => {
     el.addEventListener('click', () => pick(el));
     el.addEventListener('keydown', (e) => {
+      if (e.target !== el) return; // Enter on the jump button inside the row belongs to it
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(el); }
     });
   });
@@ -1548,19 +1598,26 @@ async function jumpToDay(date, ticker) {
   if (!date) return;
   closeDeepDive();
   $('#search').value = ticker;
+  // A filter left over from the previous view would hide the row we jump to.
+  $('#f-region').value = '';
+  $('#f-signal').value = '';
+  $('#f-stage2').checked = false;
+  $('#f-grad').checked = false;
   showNear = true;
   $('#f-near').checked = true;
   // selectDay is a no-op when the day is already loaded — re-render for the
   // new search filter instead. The calendar popover re-syncs when it opens.
-  if (date === selectedDate) renderTable();
+  if (date === selectedDate && !dayError) renderTable();
   else await selectDay(date);
 }
 
 /* ─── Day selection ───────────────────────────────────────────────────────── */
 
 async function selectDay(date) {
-  if (date === selectedDate) return;
+  if (date === selectedDate && !dayError) return;
   selectedDate = date;
+  dayError = null;
+  const request = ++dayRequest;
 
   // Update date picker button label
   $('#selected-date').textContent = date || '—';
@@ -1572,18 +1629,23 @@ async function selectDay(date) {
   if (!$('#view-bases').hidden) window.loadBases?.(date);
 
   showState('טוען…');
+  let rows = [];
+  let error = null;
   try {
     const d = encodeURIComponent(date);
     const url = date ? `/api/signals?from=${d}&to=${d}` : '/api/signals';
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    allRows = await resp.json();
+    rows = await resp.json();
   } catch (err) {
-    showState(`שגיאה בטעינת נתונים: ${err.message}`);
-    allRows = [];
+    console.error('signals load failed', err);
+    error = 'לא הצלחנו לטעון את הנתונים. רענן את הדף, ואם זה חוזר התחבר מחדש.';
   }
 
   await window.subSectorsReady; // never rejects; labels must be there on the first draw
+  if (request !== dayRequest) return; // another day was chosen meanwhile
+  dayError = error;
+  allRows = rows;
   renderCards();
   renderChart();
   renderTable();
@@ -1604,7 +1666,28 @@ function fmtRunTime(iso) {
   return `${g('hour')}:${g('minute')} ${g('day')}.${g('month')}`;
 }
 
+/** Calendar days without a new scan before the header says so (long weekends stay quiet). */
+const STALE_AFTER_DAYS = 4;
+
+/** Warning for a dashboard that stopped receiving scans, or null. */
+function staleNotice() {
+  const latest = summaryDays[0] && summaryDays[0].scan_date;
+  if (!latest) return null;
+  const age = daysBetween(latest, new Date().toISOString().slice(0, 10));
+  if (age == null || age <= STALE_AFTER_DAYS) return null;
+  const el = document.createElement('span');
+  el.className = 'header-stale';
+  el.textContent = `הנתונים מיום ${latest}. הסריקה לא רצה מאז`;
+  return el;
+}
+
 function updateHeaderMeta() {
+  renderRunMeta();
+  const notice = staleNotice();
+  if (notice) $('#header-meta').append(notice);
+}
+
+function renderRunMeta() {
   const s = summaryDays.find((d) => d.scan_date === selectedDate);
   if (!s) { $('#header-meta').textContent = ''; return; }
   const run = fmtRunTime(s.last_run);
@@ -1705,7 +1788,8 @@ function renderWatchlist(state, todayRows, todayDate) {
     );
     const body = rows.length
       ? rows.map((r) => {
-        const age = todayDate ? daysBetween(r.signalDate, todayDate) : null;
+        // A sync after midnight can date an entry one day past the scan.
+        const age = todayDate ? Math.max(0, daysBetween(r.signalDate, todayDate) ?? 0) : null;
         // 14 days without a fresh flag = auto-pruned on the next sync.
         const ageCell = age == null
           ? '—'
@@ -1827,7 +1911,8 @@ async function boot() {
   document.addEventListener('click', (e) => {
     const popover = $('#cal-popover');
     const group   = $('.date-picker-group');
-    if (!popover.hidden && !group.contains(e.target)) {
+    // The popover sits outside the date group, so its month arrows count as inside too.
+    if (!popover.hidden && !group.contains(e.target) && !popover.contains(e.target)) {
       closeCalPopover();
     }
   });
@@ -1914,7 +1999,8 @@ const MC_SIGNALS = [
         : '';
       return pctSign(r.spx_dist_sma150, 1) + sma;
     },
-    status: (r) => mcStatusWords(mcExtremityByKey(r, 'spx_dist_sma150'), ['תקין', 'מתוח', 'מתוח מאוד']),
+    status: (r) => mcStatusWords(mcExtremityByKey(r, 'spx_dist_sma150'), ['תקין', 'מתוח', 'מתוח מאוד'],
+      r.spx_dist_sma150 < 0 ? 'מתחת למגמה' : 'חלש מהרגיל'),
   },
   {
     name: 'רוחב השתתפות',
@@ -1928,7 +2014,7 @@ const MC_SIGNALS = [
     ].filter(Boolean).join(' · ') || '—',
     // s5fi warns on the HIGH tail (euphoric, saturated breadth precedes tops) —
     // so the hot word is "saturated", not "weak".
-    status: (r) => mcStatusWords(mcExtremityByKey(r, 's5fi'), ['בריא', 'מלא', 'רווי']),
+    status: (r) => mcStatusWords(mcExtremityByKey(r, 's5fi'), ['בריא', 'מלא', 'רווי'], 'רוחב חלש'),
   },
   {
     name: 'סנטימנט ותנודתיות',
@@ -1937,7 +2023,7 @@ const MC_SIGNALS = [
     reading: (r) => r.vix != null ? `VIX ${r.vix.toFixed(2)}` : '—',
     // vix warns on the LOW tail (complacency, not panic) — the hot end is
     // over-calm, so the words run normal → too-calm → complacent.
-    status: (r) => mcStatusWords(mcExtremityByKey(r, 'vix'), ['נורמלי', 'רגוע מדי', 'שאננות']),
+    status: (r) => mcStatusWords(mcExtremityByKey(r, 'vix'), ['נורמלי', 'רגוע מדי', 'שאננות'], 'VIX גבוה'),
   },
   {
     name: 'רוטציה הגנתית',
@@ -1970,14 +2056,11 @@ const MC_SIGNALS = [
       return r.spx_dist_sma200 == null ? '—'
         : `${r.spx_dist_sma200 >= 0 ? 'מעל ' : 'מתחת ל-'}SMA200 · ${pctSign(r.spx_dist_sma200, 1)}`;
     },
-    // A two-state trigger, not a percentile: holding above support (or the
-    // 200-DMA fallback) is intact, losing it is broken. No "watch" middle.
-    status: (r) => {
-      if (r.spx_support != null && r.spx_close != null) {
-        return r.spx_close >= r.spx_support ? { word: 'שלם', cls: 'calm' } : { word: 'נשבר', cls: 'hot' };
-      }
-      if (r.spx_dist_sma200 == null) return { word: '—', cls: 'unscored' };
-      return r.spx_dist_sma200 >= 0 ? { word: 'שלם', cls: 'calm' } : { word: 'נשבר', cls: 'hot' };
+    // A two-state trigger, not a percentile. Compared with the PREVIOUS day's support:
+    // today's is picked from below today's close, so it can never read as broken.
+    status: (r, prev) => {
+      if (r.spx_close == null || prev?.spx_support == null) return { word: '—', cls: 'unscored' };
+      return r.spx_close >= prev.spx_support ? { word: 'שלם', cls: 'calm' } : { word: 'נשבר', cls: 'hot' };
     },
   },
 ];
@@ -2016,9 +2099,13 @@ function mcExtremityByKey(latest, key) {
   return g ? mcExtremity(latest, g) : null;
 }
 
-/** Verdict from extremity: [ok, watch, hot] words + matching colour class. */
-function mcStatusWords(e, words) {
+/**
+ * Verdict from extremity: [ok, watch, hot] words + matching colour class.
+ * `opposite` names the far end of the distribution where it is stress too, not "ok".
+ */
+function mcStatusWords(e, words, opposite) {
   if (e == null) return { word: '—', cls: 'unscored' };
+  if (opposite && e <= 100 - MC_WARN_PCT) return { word: opposite, cls: 'watch', opposite: true };
   const lvl = e >= MC_WARN_PCT ? 2 : e >= 70 ? 1 : 0;
   return { word: words[lvl], cls: ['calm', 'watch', 'hot'][lvl] };
 }
@@ -2093,6 +2180,8 @@ function renderMcStatus(latest) {
     if (e != null && (top == null || e > top.e)) top = { g, e, p: latest.pct[g.key] };
   }
 
+  const stressed = MC_SIGNALS.map((s) => s.status(latest)).find((st) => st.opposite);
+
   let cls; let head;
   if (weeklyPanic || (latest.warn_count ?? 0) >= 2) {
     cls = 'hot';
@@ -2109,6 +2198,9 @@ function renderMcStatus(latest) {
     // surface on such a day even though the percentiles are not ready.
     cls = 'unscored';
     head = '⚪ טרם נמדד — אחוזונים בהרצה';
+  } else if (stressed) {
+    cls = 'watch';
+    head = `🟡 ${stressed.word}`;
   } else {
     cls = 'calm';
     head = '🟢 שקט';
@@ -2133,7 +2225,7 @@ function renderMcSignals(rows) {
   if (!body) return;
   const latest = rows[rows.length - 1];
   body.innerHTML = MC_SIGNALS.map((s, i) => {
-    const st = s.status(latest);
+    const st = s.status(latest, rows[rows.length - 2]);
     return `<tr>
       <td class="mcs-num">${i + 1}</td>
       <td class="mcs-name"><span class="mcs-name-t">${esc(s.name)}</span><span class="mcs-sub">${esc(s.sub)}</span></td>

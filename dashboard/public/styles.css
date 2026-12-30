@@ -225,6 +225,8 @@ button { font-family: inherit; }
   color: var(--muted);
 }
 
+.header-stale { display: block; color: var(--gold); font-weight: 600; }
+
 /* ═══════════════════════════════════════════════
    DATE PICKER GROUP
 ═══════════════════════════════════════════════ */
@@ -1455,6 +1457,8 @@ td.col-score {
   .ctrl-count { margin-inline-start: 0; width: 100%; }
 }
 
+.sc-tech { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-size: var(--fs-sm); color: var(--muted); }
+
 /* ═══════════════════════════════════════════════
    HEADER TABS
 ═══════════════════════════════════════════════ */
@@ -1496,6 +1500,14 @@ td.col-score {
 .header-tab:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Phone: four tabs share one row. Must stay after the .header-tab rules above. */
+@media (max-width: 640px) {
+  .header-tabs { width: 100%; min-width: 0; overflow-x: auto; }
+  .header-tab { flex: 1 0 auto; justify-content: center; padding: 6px 8px; }
+  .header-tab .material-symbols-outlined { display: none; }
+  .header-tab:focus-visible { outline-offset: -2px; }
 }
 
 /* ═══════════════════════════════════════════════
@@ -2167,6 +2179,7 @@ td.col-score {
 .th-since.is-down { border-inline-start-color: #f85149; }
 .th-since.is-empty { color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .th-since.is-empty .material-symbols-outlined { font-size: 16px; }
+.th-since-split { color: var(--gold); margin-top: 8px; }
 
 .th-since-head {
   display: flex;
