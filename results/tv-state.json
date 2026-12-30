@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29",
+  "updatedAt": "2026-12-30",
   "watchlists": {
     "Lean Radar - Breakouts": [
       {
@@ -16,10 +16,6 @@
       }
     ],
     "Lean Radar - Near": [
-      {
-        "ticker": "YUM",
-        "signalDate": "2026-06-30"
-      },
       {
         "ticker": "AVIO",
         "signalDate": "2026-12-18",
@@ -55,10 +51,6 @@
       }
     ],
     "Lean Radar - Creep": [
-      {
-        "ticker": "DIN",
-        "signalDate": "2026-12-15"
-      },
       {
         "ticker": "ELAL",
         "signalDate": "2026-12-16",
@@ -121,6 +113,11 @@
       {
         "ticker": "TLN",
         "signalDate": "2026-12-29"
+      },
+      {
+        "ticker": "AVIO",
+        "signalDate": "2026-12-08",
+        "exchange": "MIL"
       }
     ]
   }
