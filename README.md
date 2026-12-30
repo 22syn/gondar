@@ -19,11 +19,11 @@ Scheduled GitHub workflows always run from `main`. The Lean workflow checks out 
 
 The repository is public, so anyone can download a run's artifacts and read its log. The workflows therefore encrypt every artifact with `scripts/artifact-crypt.mjs` and write detailed output to a file inside it (`run-log.txt`, `tv-sync.txt`), not to the log. Without the `ARTIFACT_KEY` secret a run uploads nothing and fails.
 
-Read a run's files:
+Read a run's files. The key is stored in the Infisical project of `alpha-engine`, so run this from a checkout of that repository (it has its own copy of the script):
 
 ```bash
-gh run download <run-id> --dir run-files
-infisical run -- node scripts/artifact-crypt.mjs decrypt run-files
+gh run download <run-id> --repo 22syn/gondar --dir ~/Downloads/run-files
+infisical run --env=prod -- node scripts/artifact-crypt.mjs decrypt ~/Downloads/run-files
 ```
 
 - `ARTIFACT_KEY` is 64 hex characters, the same value in the GitHub secrets of this repository and wherever the files are read (also `alpha-engine`, which holds a copy of the script).
@@ -63,8 +63,9 @@ Secrets live in Infisical; `infisical run -- <command>` injects them without pri
 
 ## Setup signals
 
-- **Full Setup 🎯**: RVOL ≥ `MIN_RVOL` and near SMA21 and near the 52-week high and inside the consolidation window.
-- **Close Setup 👀**: RVOL ≥ `MIN_RVOL` and each of the three criteria is at least "close".
+- **Full**: strong volume in an uptrend, at a breakout, with momentum and at least one quality sign.
+- **Close**: volume, momentum and a breakout, without the rest.
+- **Recovery**: a breakout before the long-term trend has turned up.
 
 Single source of truth: `src/utils/setup.ts`. Formulas: [knowledge/calculations.md](.claude/knowledge/calculations.md).
 

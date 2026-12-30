@@ -8,11 +8,11 @@ Node.js CLI — no React. Extends base-coding-standards.
 |---------|--------|---------|
 | Network | `fetch` | `fetchAllStocks`, `fetchFromYahooChart` |
 | Cache/file | `load` | `loadWatchlist` |
-| Sync access | `get` | `getSectorForTicker`, `getIsraeliNames` |
+| Sync access | `get` | `getSectorForTicker`, `getTickers` |
 | Calculation | `calculate` | `calculateSMA`, `calculateRSI` |
 | Format | `format` | `formatDailyReport`, `formatRVOL` |
 | Validate | `validate` | `validateTicker`, `validateConfig` |
-| Booleans | `is`/`has`/`use`/`enable` | `isFullSetup`, `enableLlmSummary` |
+| Booleans | `is`/`has`/`use`/`enable` | `isGoldTierAlert`, `hasAllThreeTags`, `useFetchedIndicators` |
 | Constants | `SCREAMING_SNAKE` | `TICKER_REGEX`, `TELEGRAM_MAX_LENGTH` |
 | Config keys | `camelCase` | `minRVOL`, `topN` |
 
@@ -42,7 +42,7 @@ console.log('...');                // ❌ never
 ## What NOT To Do
 
 - ❌ `console.log` — use logger
-- ❌ `sleep()` — use p-limit
-- ❌ Inline setup criteria — use `isFullSetup`/`isCloseSetup` from `setup.ts`
+- ❌ `sleep()` to throttle market data fetches — use p-limit (Telegram sends and retries do sleep, on purpose)
+- ❌ Inline setup criteria — use `evaluateMomentumSetup` from `setup.ts`
 - ❌ Skip `escapeHtml` in Telegram message building
-- ❌ Commit `results/` folder
+- ❌ Hand-edit or rename `results/` (workflows commit it)

@@ -6,21 +6,20 @@
 |---------|------|---------|
 | Market data | `marketData.ts` | Yahoo Finance (primary) + Twelve Data (fallback); p-limit |
 | RVOL | `rvolCalculator.ts` | Filter MIN_RVOL, sort desc, slice TOP_N |
-| News | `newsService.ts` | Finnhub headlines; Israeli names cache |
-| Telegram | `telegramBot.ts` | Format daily report (sectors, signals); send |
-| LLM | `llmSummary.ts` | Optional AI summary — OpenAI / Perplexity / Gemini |
+| Fundamentals | `finnhubFundamentals.ts` | Finnhub earnings and financials |
+| Telegram | `telegramBot.ts` | Format daily report; send |
+| Ticker types | `llmSummary.ts` | Groq classifies failed tickers only |
 
 ## Concurrency
 
 ```ts
 import pLimit from 'p-limit';
-const marketLimit = pLimit(3);   // 3–5 tickers in parallel
-const newsLimit   = pLimit(2);   // 2 news requests in parallel
+const limit = pLimit(3);
 
-await Promise.all(tickers.map(t => marketLimit(() => fetchStock(t))));
+await Promise.all(tickers.map(t => limit(() => fetchStock(t))));
 ```
 
-Never use `sleep()` for rate limiting.
+Do not add `sleep()` to throttle market data fetches. `telegramBot.ts` sleeps between sends and retries, for Telegram's rate limit: keep that.
 
 ## Error Handling
 
@@ -43,13 +42,11 @@ catch (err) {
 
 - `tickerCache` — watchlist tickers, built by `fetchAndCacheWatchlist()`
 - `sectorMap` — `Map<string, string>` for O(1) sector lookup, built after watchlist load
-- `_israeliNamesCache` — lazy-init getter in `newsService.ts`
 
-## Signal Storage & Weekly Evaluation
+## Signal Storage & Evaluation
 
-- Daily scan → `results/scan-YYYY-MM-DD.json` (gitignored)
-- CI uploads as artifact (90-day retention)
-- `npm run evaluate-setups` → `scripts/evaluate-setups.ts`:
+- Classic scan → `results/scan-YYYY-MM-DD.json` (gitignored; no scheduled run)
+- `npm run evaluate-setups` → `scripts/evaluate-setups.ts` (by hand; sends to Telegram):
   1. `gh run download` — last 7 days artifacts
   2. Fetch current prices
   3. Compute % change for 🎯 signals
@@ -58,4 +55,4 @@ catch (err) {
 ## Twelve Data Fallback
 
 When Yahoo fails: provides volume, avgVolume, RVOL, priceChange, lastPrice, RSI, SMA21, 52w high.
-Note: `monthsInConsolidation` not available from Twelve Data.
+The 52w high is close-based, from `time_series`, not the quote's intraday high. `monthsInConsolidation` is not set on this path.

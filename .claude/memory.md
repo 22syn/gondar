@@ -21,11 +21,9 @@ Decisions, resolved issues, and active context across sessions.
 
 ## Active Context
 
-- Weekly evaluate-setups workflow active (Sunday 10:00 UTC)
-- Daily scan writes to results/ + CI artifact upload
-- LLM summary optional (controlled by ENABLE_LLM_SUMMARY env var)
-- **Telegram is momentum-only** (deployed 2026-05-05) — Full / Recovery /
-  Watchlist tiers; legacy 3-path scanner still drives JSON history for backtest
+- `evaluate-setups` and the classic scan (`src/index.ts`) have no schedule; run by hand
+- LLM summary removed 2026-05-22; `GROQ_API_KEY` in `src/` only classifies failed tickers
+- Telegram report is built from action labels (BUY / WATCH / CAUTION_*); momentum levels are full / recovery / close
 
 ## Empirical findings — 2026-05-05
 
