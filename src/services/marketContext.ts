@@ -294,7 +294,7 @@ export function nearestSupport(
     }
     if (pivots.length) return Math.max(...pivots);
     const belows = lows.slice(Math.max(0, lows.length - lookback)).filter((l) => l < lastClose);
-    return belows.length ? Math.max(...belows) : null;
+    return belows.length ? Math.min(...belows) : null;
 }
 
 /**

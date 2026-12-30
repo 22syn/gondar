@@ -24,7 +24,7 @@ import {
     countAccumulationDistributionDays,
 } from '../utils/technicalAnalysis.js';
 import { calculateAvwapFromAth } from '../utils/avwapAnchor.js';
-import { marketSessionMinutesElapsed, projectedRvol as computeProjectedRvol } from './rvolCalculator.js';
+import { marketSessionMinutesElapsed, NYSE_SESSION_MINUTES, projectedRvol as computeProjectedRvol } from './rvolCalculator.js';
 
 /** Common ticker typos and their correct symbols */
 const COMMON_TYPO_FALLBACKS: Record<string, string> = {
@@ -35,6 +35,18 @@ const COMMON_TYPO_FALLBACKS: Record<string, string> = {
 export interface ParseYahooOptions {
     /** When true, skip Twelve Data RSI/SMA fetch (for historical replay) */
     skipTwelveData?: boolean;
+    /** Session minutes behind the last bar's volume. Default: the clock now, for a live fetch. */
+    sessionMinutes?: number;
+}
+
+/** Cleaned daily bars, one price unit, oldest first; index i is the same bar in every array. */
+export interface OhlcvSeries {
+    opens: number[];
+    highs: number[];
+    lows: number[];
+    closes: number[];
+    volumes: number[];
+    dates: string[];
 }
 
 /**
@@ -43,7 +55,7 @@ export interface ParseYahooOptions {
  */
 /** Yahoo chart result shape (chart.result[0]) */
 type YahooChartResult = {
-    meta?: { regularMarketPrice?: number };
+    meta?: { regularMarketPrice?: number; gmtoffset?: number };
     timestamp?: number[];
     indicators?: {
         quote?: Array<{
@@ -121,12 +133,25 @@ export function normalizePriceUnitJumps(
     return jumps;
 }
 
+/** Exchange-local calendar day of a bar. */
+function barDate(timestamp: number, gmtoffset = 0): string {
+    return new Date((timestamp + gmtoffset) * 1000).toISOString().slice(0, 10);
+}
+
 export async function parseYahooChartResult(
     result: YahooChartResult,
     ticker: string,
     opts: ParseYahooOptions = {}
 ): Promise<StockData | null> {
-    const { skipTwelveData = false } = opts;
+    return (await parseChartWithSeries(result, ticker, opts))?.stock ?? null;
+}
+
+async function parseChartWithSeries(
+    result: YahooChartResult,
+    ticker: string,
+    opts: ParseYahooOptions
+): Promise<{ stock: StockData; series: OhlcvSeries } | null> {
+    const { skipTwelveData = false, sessionMinutes = marketSessionMinutesElapsed() } = opts;
     const meta = result.meta;
     const indicators = result.indicators?.quote?.[0];
 
@@ -156,7 +181,7 @@ export async function parseYahooChartResult(
             opens.push(o != null && o > 0 ? o : c);
             alignedVolumes.push(v != null && v > 0 ? v : 0);
             const ts = rawTimestamps[i];
-            dates.push(ts != null ? new Date(ts * 1000).toISOString().slice(0, 10) : '');
+            dates.push(ts != null ? barDate(ts, meta?.gmtoffset) : '');
         }
     }
     // Repair Yahoo mid-series unit switches (e.g. TASE shekel↔agora ×100) before
@@ -233,8 +258,7 @@ export async function parseYahooChartResult(
     // 2026-10-06 study found no edge, so no tag, score or signal may read it.
     const avwapFromAth = calculateAvwapFromAth(highs, lows, closes, alignedVolumes, 252);
     // projectedRvol: only meaningful intraday. After-close it equals raw rvol.
-    const minutesElapsed = marketSessionMinutesElapsed();
-    const projected = computeProjectedRvol(currentVolume, avgVolume, minutesElapsed);
+    const projected = computeProjectedRvol(currentVolume, avgVolume, sessionMinutes);
 
     // ─── Phase 2 indicators (ChampionScan-inspired) ──────────────────────
     const bb = calculateBollingerBands(closes, 20, 2);
@@ -249,7 +273,7 @@ export async function parseYahooChartResult(
         if (past > 0) return63d = ((lastPrice - past) / past) * 100;
     }
 
-    return {
+    const stock: StockData = {
         ticker,
         currentVolume,
         avgVolume,
@@ -284,34 +308,70 @@ export async function parseYahooChartResult(
         distributionDays: adDays.distributionDays,
         return63d,
     };
+    return { stock, series: { opens, highs, lows, closes, volumes: alignedVolumes, dates } };
+}
+
+/** Bars kept in an as-of series: about two years, the window the signal detectors were tuned on. */
+const AS_OF_SERIES_BARS = 504;
+
+export interface AsOfChart {
+    stock: StockData;
+    /** Never attached to `stock`: the snapshot writer would serialize it. */
+    series: OhlcvSeries;
+    /** Exchange-local day of the last bar; earlier than the scan date when the stock did not trade. */
+    lastBarDate: string;
+    lastBarVolume: number;
+}
+
+type AsOfRawResult = YahooChartResult & { timestamp: number[] };
+
+/** Raw 5y daily chart. One retry on a network error, an unreadable answer, a 429 or a 5xx, then null. */
+async function fetchAsOfRaw(ticker: string, attempt = 1): Promise<AsOfRawResult | null> {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&range=5y`;
+    let problem: string;
+    let delayMs = 500;
+    try {
+        const response = await fetch(url, {
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                'Accept': 'application/json',
+            },
+        });
+        if (response.ok) {
+            const data = (await response.json()) as { chart?: { result?: YahooChartResult[] } };
+            const result = data?.chart?.result?.[0];
+            return result?.timestamp?.length ? (result as AsOfRawResult) : null;
+        }
+        if (response.status < 500 && response.status !== 429) return null;
+        if (response.status === 429) delayMs = 2000; // rate limited: back off longer
+        problem = `HTTP ${response.status}`;
+    } catch (error) {
+        problem = (error as Error).message;
+    }
+    if (attempt > 1) {
+        logger.warn(`❌ Yahoo Chart as-of fetch failed for ${ticker} (${problem})`);
+        return null;
+    }
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    return fetchAsOfRaw(ticker, attempt + 1);
 }
 
 /**
- * Fetch Yahoo chart data as of a specific date. Fetches full history, slices to asOfDate,
- * then runs production parseYahooChartResult (same buggy volume logic). For replay/investigation.
+ * Fetch Yahoo chart data as of a specific date: full history, cut at asOfDate (exchange-local),
+ * then the production parser. Returns the stock together with the same cleaned bars it was
+ * computed from. Null on any failure.
  */
-export async function fetchYahooChartAsOfDate(ticker: string, asOfDate: string): Promise<StockData | null> {
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&range=5y`;
-    const response = await fetch(url, {
-        headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            'Accept': 'application/json',
-        },
-    });
-    if (!response.ok) return null;
-
-    const data = (await response.json()) as { chart?: { result?: unknown[] } };
-    const result = data?.chart?.result?.[0] as { meta?: unknown; timestamp?: number[]; indicators?: { quote?: Array<{ open?: (number | null)[]; close?: (number | null)[]; high?: (number | null)[]; low?: (number | null)[]; volume?: (number | null)[] }> } } | undefined;
-    if (!result?.timestamp?.length) return null;
+export async function fetchYahooSeriesAsOfDate(ticker: string, asOfDate: string): Promise<AsOfChart | null> {
+    const result = await fetchAsOfRaw(ticker);
+    if (!result) return null;
 
     const ts = result.timestamp;
     const quote = result.indicators?.quote?.[0];
     if (!quote) return null;
 
-    const asOfEnd = new Date(asOfDate + 'T23:59:59Z').getTime() / 1000;
     let lastIdx = -1;
     for (let i = 0; i < ts.length; i++) {
-        if (ts[i]! <= asOfEnd) lastIdx = i;
+        if (barDate(ts[i]!, result.meta?.gmtoffset) <= asOfDate) lastIdx = i;
     }
     if (lastIdx < 0) return null;
 
@@ -319,12 +379,8 @@ export async function fetchYahooChartAsOfDate(ticker: string, asOfDate: string):
 
     // Strip regularMarketPrice so parseYahooChartResult uses the historical close (currentClose),
     // not today's live price which Yahoo always returns in meta regardless of slice date.
-    const metaWithoutLive = result.meta
-        ? { ...(result.meta as Record<string, unknown>), regularMarketPrice: undefined }
-        : undefined;
-
-    const sliced: typeof result = {
-        meta: metaWithoutLive as typeof result.meta,
+    const sliced: YahooChartResult = {
+        meta: { ...result.meta, regularMarketPrice: undefined },
         timestamp: slice(ts),
         indicators: {
             quote: [{
@@ -337,7 +393,33 @@ export async function fetchYahooChartAsOfDate(ticker: string, asOfDate: string):
         },
     };
 
-    return parseYahooChartResult(sliced as YahooChartResult, ticker, { skipTwelveData: true });
+    // The as-of day is a finished session, whatever the clock says now: its volume is not projected.
+    const parsed = await parseChartWithSeries(sliced, ticker, {
+        skipTwelveData: true,
+        sessionMinutes: NYSE_SESSION_MINUTES,
+    });
+    if (!parsed) return null;
+
+    const { stock, series } = parsed;
+    const recent = <T>(arr: T[]): T[] => arr.slice(-AS_OF_SERIES_BARS);
+    return {
+        stock,
+        series: {
+            opens: recent(series.opens),
+            highs: recent(series.highs),
+            lows: recent(series.lows),
+            closes: recent(series.closes),
+            volumes: recent(series.volumes),
+            dates: recent(series.dates),
+        },
+        lastBarDate: series.dates[series.dates.length - 1]!,
+        lastBarVolume: series.volumes[series.volumes.length - 1]!,
+    };
+}
+
+/** The stock half of {@link fetchYahooSeriesAsOfDate}. */
+export async function fetchYahooChartAsOfDate(ticker: string, asOfDate: string): Promise<StockData | null> {
+    return (await fetchYahooSeriesAsOfDate(ticker, asOfDate))?.stock ?? null;
 }
 
 /**
@@ -351,20 +433,25 @@ const MIN_AVG_DAILY_VOLUME = (() => {
 })();
 
 /**
- * Fetch market regime from SPY: 'bear' if SPY.lastClose < SPY.SMA200, else 'bull'.
- * Returns 'bull' on any failure (fail-open — don't tighten thresholds when the data is missing).
+ * Read market regime from SPY: 'bear' if SPY.lastClose < SPY.SMA200, else 'bull'.
+ * Null when SPY could not be read, so a failure is never mistaken for a measurement.
  * Pass `asOfDate` for historical/backtest mode.
  */
-export async function fetchMarketRegime(asOfDate?: string): Promise<'bull' | 'bear'> {
+export async function readMarketRegime(asOfDate?: string): Promise<'bull' | 'bear' | null> {
     try {
         const spy = asOfDate
             ? await fetchYahooChartAsOfDate('SPY', asOfDate)
             : await fetchFromYahooChart('SPY');
-        if (!spy || !spy.sma200 || spy.sma200 <= 0) return 'bull';
+        if (!spy || !spy.sma200 || spy.sma200 <= 0) return null;
         return spy.lastPrice < spy.sma200 ? 'bear' : 'bull';
     } catch {
-        return 'bull';
+        return null;
     }
+}
+
+/** {@link readMarketRegime} for callers that need a value: unknown is 'bear', the stricter threshold. */
+export async function fetchMarketRegime(asOfDate?: string): Promise<'bull' | 'bear'> {
+    return (await readMarketRegime(asOfDate)) ?? 'bear';
 }
 
 /**
@@ -584,28 +671,31 @@ export interface FetchAllStocksResult {
 export async function fetchAllStocksAsOfDate(
     tickers: string[],
     asOfDate: string
-): Promise<FetchAllStocksResult> {
+): Promise<FetchAllStocksResult & { charts: Map<string, AsOfChart> }> {
     logger.info(`🚀 Starting fetch for ${tickers.length} tickers as of ${asOfDate} (Yahoo only)...`);
 
     const limit = pLimit(3);
     const results: StockData[] = [];
     const failedTickers: string[] = [];
+    /** By `stock.ticker`, for the detectors that need the bars. */
+    const charts = new Map<string, AsOfChart>();
 
     const tasks = tickers.map((ticker, index) =>
         limit(async () => {
             logger.info(`[${index + 1}/${tickers.length}] Fetching ${ticker}...`);
 
-            let result = await fetchYahooChartAsOfDate(ticker, asOfDate);
+            let chart = await fetchYahooSeriesAsOfDate(ticker, asOfDate);
             let successSource = 'Yahoo Chart (asOfDate)';
 
-            if (!result && COMMON_TYPO_FALLBACKS[ticker.toUpperCase()]) {
+            if (!chart && COMMON_TYPO_FALLBACKS[ticker.toUpperCase()]) {
                 const fallbackTicker = COMMON_TYPO_FALLBACKS[ticker.toUpperCase()];
                 logger.info(`🔍 Ticker ${ticker} failed, trying common typo fallback: ${fallbackTicker}`);
-                result = await fetchYahooChartAsOfDate(fallbackTicker, asOfDate);
-                if (result) result.ticker = fallbackTicker;
+                chart = await fetchYahooSeriesAsOfDate(fallbackTicker, asOfDate);
             }
 
-            if (result) {
+            if (chart) {
+                const result = chart.stock;
+                charts.set(result.ticker, chart);
                 // Low-liquidity filter (skip pump-and-dump candidates).
                 if (result.avgVolume > 0 && result.avgVolume < MIN_AVG_DAILY_VOLUME) {
                     logger.warn(
@@ -634,7 +724,7 @@ export async function fetchAllStocksAsOfDate(
     if (failedTickers.length > 0) {
         logger.warn(`⚠️ Failed to fetch: ${failedTickers.join(', ')}`);
     }
-    return { stocks: results, failedTickers };
+    return { stocks: results, failedTickers, charts };
 }
 
 /**

@@ -17,7 +17,7 @@ import {
     getSectorForTicker,
     getSubSectors,
 } from './config/index.js';
-import { fetchAllStocksAsOfDate, fetchSpy63dReturn, fetchMarketRegime, normalizePriceUnitJumps } from './services/marketData.js';
+import { fetchAllStocksAsOfDate, fetchSpy63dReturn, fetchYahooSeriesAsOfDate, readMarketRegime } from './services/marketData.js';
 import { applyRSPercentile } from './utils/rsPercentile.js';
 import { ingestRsToD1 } from './utils/rsD1Ingest.js';
 import { evaluateMomentumSetup } from './utils/setup.js';
@@ -41,6 +41,7 @@ import {
     LEADER_MOM63_MIN,
     qualifiesAsCreep,
 } from './lean/signals.js';
+import { gateRegime, hasEnoughCoverage, isStale, reportD1Writes } from './lean/scanHealth.js';
 import { loadRecentSignalTickers } from './lean/signalHistory.js';
 import { formatLeanReport, type LeanScanResult } from './lean/format.js';
 import { attachGraduated } from './lean/graduates.js';
@@ -56,72 +57,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __moduleDir = path.dirname(fileURLToPath(import.meta.url));
-
-/**
- * Yahoo chart returns OHLC — we need close/high/low arrays for the
- * consolidation detector. Refetch raw chart per ticker (cached at HTTP layer
- * by Yahoo's edge for up to a few seconds — fine for 366 watchlist).
- */
-async function fetchOHLCSeries(
-    ticker: string
-): Promise<{ opens: number[]; closes: number[]; highs: number[]; lows: number[]; volumes: number[]; dates: string[] } | null> {
-    const url =
-        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}` +
-        `?interval=1d&range=2y`;
-    try {
-        const r = await fetch(url, {
-            headers: {
-                'User-Agent':
-                    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-                Accept: 'application/json',
-            },
-        });
-        if (!r.ok) return null;
-        const data = (await r.json()) as {
-            chart?: {
-                result?: Array<{
-                    meta?: { gmtoffset?: number };
-                    timestamp?: number[];
-                    indicators?: {
-                        quote?: Array<{
-                            open?: (number | null)[];
-                            close?: (number | null)[];
-                            high?: (number | null)[];
-                            low?: (number | null)[];
-                            volume?: (number | null)[];
-                        }>;
-                    };
-                }>;
-            };
-        };
-        const res = data?.chart?.result?.[0];
-        const q = res?.indicators?.quote?.[0];
-        const offset = res?.meta?.gmtoffset ?? 0;
-        if (!q?.close) return null;
-        const opens: number[] = [];
-        const closes: number[] = [];
-        const highs: number[] = [];
-        const lows: number[] = [];
-        const volumes: number[] = [];
-        const dates: string[] = [];
-        for (let i = 0; i < q.close.length; i++) {
-            const c = q.close[i];
-            const h = q.high?.[i];
-            const l = q.low?.[i];
-            if (c == null || !Number.isFinite(c)) continue;
-            opens.push(q.open?.[i] ?? c);
-            closes.push(c);
-            highs.push(h ?? c);
-            lows.push(l ?? c);
-            volumes.push(q.volume?.[i] ?? 0);
-            const ts = res?.timestamp?.[i];
-            dates.push(ts == null ? '' : new Date((ts + offset) * 1000).toISOString().slice(0, 10));
-        }
-        return { opens, closes, highs, lows, volumes, dates };
-    } catch {
-        return null;
-    }
-}
 
 async function main(): Promise<void> {
     logger.info('🪶 Smart Volume Radar — LEAN RADAR starting...');
@@ -143,10 +78,23 @@ async function main(): Promise<void> {
         logger.info(`📅 Scan date: ${scanDate}`);
 
         // Fetch the standard StockData (gives us rvol, sma, pctFromAth, etc.)
-        const { stocks, failedTickers } = await fetchAllStocksAsOfDate(tickers, scanDate);
+        const { stocks, failedTickers, charts } = await fetchAllStocksAsOfDate(tickers, scanDate);
         // Add sector
         for (const s of stocks) s.sector = getSectorForTicker(s.ticker);
         logger.info(`✅ Fetched ${stocks.length}/${tickers.length} stocks (${failedTickers.length} failed)`);
+
+        // Too few answers: publish nothing, so the rows an earlier run wrote for this date stand.
+        // Return, not throw: the catch below sends a Telegram message.
+        if (!hasEnoughCoverage(charts.size, tickers.length)) {
+            logger.error(`❌ Only ${charts.size}/${tickers.length} tickers fetched — nothing written`);
+            process.exitCode = 1;
+            return;
+        }
+
+        // Stocks with no session on the scan date keep their RS row but cannot signal: their last
+        // bar, and its volume, belong to an earlier day.
+        const tradedStocks = stocks.filter((s) => !isStale(charts.get(s.ticker)!, scanDate));
+        logger.info(`💤 ${stocks.length - tradedStocks.length} stocks did not trade on ${scanDate} — left out of signals`);
 
         // RS percentile across the WHOLE watchlist — rs_daily is a full-universe
         // snapshot (~633 rows/day), not a signals table, so this must run on the
@@ -168,44 +116,25 @@ async function main(): Promise<void> {
         // evaluateMomentumSetup picks its RVOL threshold from it (bull 2.0,
         // bear 3.0), so defaulting to bull in a bear tape would quietly admit
         // setups Smart rejected — plausible-looking rows that are simply wrong.
-        // Smart computes it the same way at src/index.ts:126.
-        const marketRegime = await fetchMarketRegime(scanDate);
-        logger.info(`🧭 Market regime: ${marketRegime.toUpperCase()} (SPY vs SMA200)`);
+        const measuredRegime = await readMarketRegime(scanDate);
+        logger.info(`🧭 Market regime: ${measuredRegime?.toUpperCase() ?? 'UNKNOWN (bear threshold applied)'} (SPY vs SMA200)`);
+        const marketRegime = gateRegime(measuredRegime);
         for (const s of stocks) {
             s.marketRegime = marketRegime;
             s.momentum = evaluateMomentumSetup(s, { regime: marketRegime });
         }
 
-        // For consolidation detection we ALSO need the raw OHLC series.
-        // Fetch in parallel (p-limit 5 via Promise.all batching to keep things simple).
-        logger.info('🔍 Fetching OHLC series for consolidation detection...');
-        const ohlcByTicker = new Map<string, NonNullable<Awaited<ReturnType<typeof fetchOHLCSeries>>>>();
-        const BATCH = 5;
-        for (let i = 0; i < stocks.length; i += BATCH) {
-            const batch = stocks.slice(i, i + BATCH);
-            const results = await Promise.all(batch.map((s) => fetchOHLCSeries(s.ticker)));
-            batch.forEach((s, idx) => {
-                const r = results[idx];
-                if (r) ohlcByTicker.set(s.ticker, r);
-            });
-        }
-        logger.info(`📊 OHLC series fetched for ${ohlcByTicker.size}/${stocks.length} stocks`);
+        // The bars each stock was computed from: cut at the scan date, one price unit.
+        const ohlcByTicker = new Map([...charts].map(([ticker, chart]) => [ticker, chart.series]));
 
-        // Williams %R (14) per ticker — a pure computation over the OHLC map just
-        // built, so it adds no requests. Display only; nothing gates on it.
+        // Williams %R (14), stage and tags per ticker — pure computations over the same
+        // bars, so they add no requests. Display only; nothing gates on them.
         let wrCount = 0;
         for (const s of stocks) {
             const o = ohlcByTicker.get(s.ticker);
             if (!o) continue;
-            // Stage and tags describe the scan date itself: a delayed run can already see the
-            // next session's partial bar, so cut there. Normalised copy because a shekel/agorot
-            // step in a .TA series would flip the averages. Display only.
-            const end = o.dates.findIndex((d) => d > scanDate);
-            const cut = end === -1 ? o.closes.length : end;
-            const series = { closes: o.closes.slice(0, cut), highs: o.highs.slice(0, cut), lows: o.lows.slice(0, cut), opens: o.closes.slice(0, cut) };
-            normalizePriceUnitJumps(series);
-            s.weinsteinStage = weinsteinStage(series.closes);
-            s.techTags = techTags(series.closes, series.highs, o.volumes.slice(0, cut));
+            s.weinsteinStage = weinsteinStage(o.closes);
+            s.techTags = techTags(o.closes, o.highs, o.volumes);
             const wr = calculateWilliamsR(o.highs, o.lows, o.closes);
             if (wr != null) {
                 s.wr14 = wr;
@@ -218,7 +147,7 @@ async function main(): Promise<void> {
         // weak tape were the strongest setup measured; boost, don't filter).
         let regime: { spyAboveSma50: boolean; spyAboveSma200: boolean } | undefined;
         try {
-            const spy = await fetchOHLCSeries('SPY');
+            const spy = (await fetchYahooSeriesAsOfDate('SPY', scanDate))?.series;
             if (spy && spy.closes.length >= 200) {
                 const last = spy.closes[spy.closes.length - 1]!;
                 const sma50 = calculateSMA(spy.closes, 50);
@@ -253,7 +182,7 @@ async function main(): Promise<void> {
         const recentNearBO = loadRecentSignalTickers(resultsDir, scanDate, 'nearConsolidation', 21);
         const recentCreep = loadRecentSignalTickers(resultsDir, scanDate, 'creep', 21);
 
-        for (const stock of stocks) {
+        for (const stock of tradedStocks) {
             const ohlc = ohlcByTicker.get(stock.ticker);
             // NOTE: an ADR>=2% floor was trialled here and REJECTED by the
             // criteria-tester validation (2026-07-08): ADR<2 breakouts actually
@@ -377,11 +306,10 @@ async function main(): Promise<void> {
         // never throws, but a slow D1 must not delay the report either.
         //
         // Runs on the 23:45 settled-close refresh too, not just the primary run.
-        // The ingest is DELETE-first per scan_date, so the later run simply
-        // replaces the earlier one with corrected closes — one row set per day
-        // either way, which is what `main` produced with its single daily scan.
-        await ingestRsToD1(stocks, scanDate);
-        await ingestSetupToD1(stocks, scanDate);
+        // The later run replaces the earlier one's rows with corrected closes —
+        // one row set per day either way, which is what `main` produced with its
+        // single daily scan.
+        const d1Writes = [await ingestRsToD1(stocks, scanDate), await ingestSetupToD1(tradedStocks, scanDate)];
 
         // Market Context — six market-wide gauges + Williams %R for SPY/QQQ.
         // Display only: it gates nothing.
@@ -400,14 +328,17 @@ async function main(): Promise<void> {
                     `universe ${mc.universeBreadth?.toFixed(1) ?? '—'}% (n=${mc.universeBreadthN ?? '—'}) ` +
                     `| spread ${mc.breadthSpread == null ? '—' : (mc.breadthSpread > 0 ? '+' : '') + mc.breadthSpread.toFixed(1) + 'pp'}`
             );
-            // One row per trading day, INSERT OR REPLACE — the 23:45 settled-close
-            // re-run overwrites the 20:15 row rather than adding a second one.
-            await ingestMarketContextToD1(mc);
+            // One row per trading day — the 23:45 settled-close re-run updates the
+            // 20:15 row rather than adding a second one.
+            d1Writes.push(await ingestMarketContextToD1(mc));
         } catch (mcErr) {
+            d1Writes.push(false);
             logger.error(
                 `🌍 Market context failed (scan unaffected): ${mcErr instanceof Error ? mcErr.message : String(mcErr)}`
             );
         }
+
+        reportD1Writes(d1Writes);
 
         // TradingView watchlist export — daily file with every "approaching
         // breakout" ticker (graduated + real breakouts + near-pivot). Used by

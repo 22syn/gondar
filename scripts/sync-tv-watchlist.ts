@@ -51,7 +51,7 @@ const LOG_DIR = path.join(os.homedir(), 'Library', 'Logs');
 fs.mkdirSync(path.dirname(PROFILE_DIR), { recursive: true });
 fs.mkdirSync(LOG_DIR, { recursive: true });
 
-const REPO = 'KobiHaz/StockMarketBot';
+const REPO = process.env.GITHUB_REPOSITORY ?? '22syn/gondar';
 
 // TradingView DOM selectors — update these when TV changes their HTML.
 const TV_SELECTORS = {

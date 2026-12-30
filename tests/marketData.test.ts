@@ -26,7 +26,15 @@ jest.mock('../src/config/index.js', () => ({
 const mockFetch = jest.fn();
 global.fetch = mockFetch as typeof fetch;
 
-import { fetchAllStocks, normalizePriceUnitJumps } from '../src/services/marketData.js';
+import {
+    fetchAllStocks,
+    fetchAllStocksAsOfDate,
+    fetchMarketRegime,
+    fetchYahooChartAsOfDate,
+    fetchYahooSeriesAsOfDate,
+    normalizePriceUnitJumps,
+    readMarketRegime,
+} from '../src/services/marketData.js';
 import logger from '../src/utils/logger.js';
 
 function createYahooChartResponse(ticker: string): object {
@@ -339,5 +347,128 @@ describe('parseYahooChartResult unit-jump integration', () => {
             expect.stringContaining('repaired 1 mid-series price-unit discontinuity')
         );
         warnSpy.mockRestore();
+    });
+});
+
+describe('as-of fetch', () => {
+    const SCAN_DATE = '2026-12-14';
+    const DAY = 86400;
+
+    /** `closes.length` daily bars; the last one opens at `lastOpen` (UTC). */
+    function chart(closes: number[], lastOpen: string, gmtoffset: number, volumes = Array(closes.length).fill(1000)) {
+        const last = Date.parse(lastOpen) / 1000;
+        return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+                chart: {
+                    result: [{
+                        meta: { regularMarketPrice: 999, gmtoffset },
+                        timestamp: closes.map((_, i) => last - (closes.length - 1 - i) * DAY),
+                        indicators: { quote: [{ open: closes, high: closes, low: closes, close: closes, volume: volumes }] },
+                    }],
+                },
+            }),
+        };
+    }
+
+    beforeEach(() => {
+        mockFetch.mockReset();
+    });
+
+    it('leaves a next-day partial bar out of the series and the stock', async () => {
+        mockFetch.mockResolvedValue(chart([...Array(70).fill(100), 150], '2026-12-15T14:30:00Z', -18000));
+        const r = await fetchYahooSeriesAsOfDate('AAA', SCAN_DATE);
+        expect(r!.lastBarDate).toBe(SCAN_DATE);
+        expect(r!.series.closes).toHaveLength(70);
+        expect(r!.series.closes).not.toContain(150);
+        expect(r!.stock.lastPrice).toBe(100);
+    });
+
+    it('dates a bar by its exchange-local day, not the UTC day', async () => {
+        // 23:00 UTC on the 13th is 08:00 on the 14th in Tokyo.
+        mockFetch.mockResolvedValue(chart(Array(70).fill(100), '2026-12-13T23:00:00Z', 32400));
+        expect((await fetchYahooSeriesAsOfDate('7203.T', SCAN_DATE))!.lastBarDate).toBe('2026-12-14');
+        // The same instant belongs to the next local day when scanning the 13th.
+        expect((await fetchYahooSeriesAsOfDate('7203.T', '2026-12-13'))!.lastBarDate).toBe('2026-12-13');
+        expect((await fetchYahooSeriesAsOfDate('7203.T', '2026-12-13'))!.series.closes).toHaveLength(69);
+    });
+
+    it('repairs a price-unit switch in the series the detectors read', async () => {
+        mockFetch.mockResolvedValue(chart([...Array(40).fill(15), ...Array(40).fill(1500)], '2026-12-14T08:00:00Z', 7200));
+        const { series } = (await fetchYahooSeriesAsOfDate('AAA.TA', SCAN_DATE))!;
+        expect(series.closes[0]).toBeCloseTo(1500, 6);
+    });
+
+    it('keeps two years of bars in the series and reports a zero-volume last bar', async () => {
+        const volumes = [...Array(599).fill(1000), 0];
+        mockFetch.mockResolvedValue(chart(Array(600).fill(100), '2026-12-14T14:30:00Z', -18000, volumes));
+        const r = (await fetchYahooSeriesAsOfDate('AAA', SCAN_DATE))!;
+        for (const values of Object.values(r.series)) expect(values).toHaveLength(504);
+        expect(r.series.dates.at(-1)).toBe(SCAN_DATE);
+        expect(r.lastBarVolume).toBe(0);
+    });
+
+    it('does not project a full-day volume when the scan runs mid-session', async () => {
+        jest.useFakeTimers({ now: new Date('2026-12-15T17:01:00Z') }); // 12:01 in New York
+        try {
+            mockFetch.mockResolvedValue(
+                chart(Array(70).fill(100), '2026-12-14T14:30:00Z', -18000, [...Array(69).fill(1000), 1600]));
+            const stock = await fetchYahooChartAsOfDate('AAA', SCAN_DATE);
+            expect(stock!.projectedRvol).toBeCloseTo(1.6, 6);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('retries once after a network error', async () => {
+        mockFetch
+            .mockRejectedValueOnce(new Error('socket hang up'))
+            .mockResolvedValue(chart(Array(70).fill(100), '2026-12-14T14:30:00Z', -18000));
+        expect((await fetchYahooChartAsOfDate('AAA', SCAN_DATE))!.lastPrice).toBe(100);
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('retries a 5xx once, but not a 404', async () => {
+        mockFetch.mockResolvedValue({ ok: false, status: 502 });
+        await expect(fetchYahooChartAsOfDate('AAA', SCAN_DATE)).resolves.toBeNull();
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+        mockFetch.mockClear();
+        mockFetch.mockResolvedValue({ ok: false, status: 404 });
+        await expect(fetchYahooChartAsOfDate('AAA', SCAN_DATE)).resolves.toBeNull();
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('retries once when rate limited', async () => {
+        mockFetch
+            .mockResolvedValueOnce({ ok: false, status: 429 })
+            .mockResolvedValue(chart(Array(70).fill(100), '2026-12-14T14:30:00Z', -18000));
+        expect((await fetchYahooChartAsOfDate('AAA', SCAN_DATE))!.lastPrice).toBe(100);
+    });
+
+    it('one ticker with a dead connection is reported as failed and the rest are kept', async () => {
+        mockFetch.mockImplementation(async (url: string) => {
+            if (url.includes('BAD')) throw new Error('socket hang up');
+            return chart(Array(70).fill(100), '2026-12-14T14:30:00Z', -18000);
+        });
+        const r = await fetchAllStocksAsOfDate(['AAA', 'BAD'], SCAN_DATE);
+        expect(r.stocks.map((s) => s.ticker)).toEqual(['AAA']);
+        expect(r.failedTickers).toEqual(['BAD']);
+        expect(r.charts.get('AAA')!.series.closes).toHaveLength(70);
+        expect(r.stocks[0]).not.toHaveProperty('series');
+    });
+
+    it('a failed SPY request is unknown to the reader and never "bull" to the older callers', async () => {
+        mockFetch.mockResolvedValue({ ok: false, status: 500 });
+        await expect(fetchMarketRegime(SCAN_DATE)).resolves.toBe('bear');
+        await expect(readMarketRegime(SCAN_DATE)).resolves.toBeNull();
+    });
+
+    it('reads bull and bear from SPY against its 200-day average', async () => {
+        const rising = Array.from({ length: 210 }, (_, i) => 100 + i);
+        mockFetch.mockResolvedValueOnce(chart(rising, '2026-12-14T14:30:00Z', -18000));
+        await expect(readMarketRegime(SCAN_DATE)).resolves.toBe('bull');
+        mockFetch.mockResolvedValueOnce(chart([...rising].reverse(), '2026-12-14T14:30:00Z', -18000));
+        await expect(readMarketRegime(SCAN_DATE)).resolves.toBe('bear');
     });
 });
