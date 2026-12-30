@@ -13,6 +13,8 @@ export interface EnrichedRow {
   streak: number;
   graduated_from: string | null;
   score_delta: number | null;
+  /** On the list today and not in the previous scan, either pipeline. Null when that is unknown. */
+  is_new: boolean | null;
   [key: string]: unknown;
 }
 
@@ -31,17 +33,21 @@ type Presence = Record<string, Record<string, HistoryRow>>;
  * @param rows       the day's rows to enrich (returned as new objects)
  * @param historyRows rows for the recent date window (scan_date,ticker,signal,signals,score)
  * @param dateSeq    scan_dates DESC (most recent first)
+ * @param setupRows  the setup pipeline's rows for the window, for is_new only; null = could not be read
  */
 export function enrichRows<T extends { scan_date: string; ticker: string; score: number; signals: string }>(
   rows: T[],
   historyRows: HistoryRow[],
   dateSeq: string[],
+  setupRows: { scan_date: string; ticker: string }[] | null = [],
 ): (T & EnrichedRow)[] {
   // presence[date][ticker] = { signal, signals, score, ... }
   const presence: Presence = {};
   for (const h of historyRows) {
     (presence[h.scan_date] ??= {})[h.ticker] = h;
   }
+
+  const inSetup = new Set((setupRows ?? []).map((s) => `${s.scan_date}|${s.ticker}`));
 
   return rows.map((row) => {
     const D = row.scan_date;
@@ -65,6 +71,9 @@ export function enrichRows<T extends { scan_date: string; ticker: string; score:
     const graduated_from =
       prev && rank(prev.signals) === 0 && rank(row.signals) === 1 ? prev.signal : null;
 
-    return { ...row, streak, graduated_from, score_delta };
+    const seenBefore = !prevDate || !!prev || inSetup.has(`${prevDate}|${T}`);
+    const is_new = seenBefore ? false : setupRows ? true : null;
+
+    return { ...row, streak, graduated_from, score_delta, is_new };
   });
 }

@@ -1,4 +1,4 @@
-// Made-up data that fills all four tabs.
+// Made-up data that fills every tab.
 import { DAY_A, DAY_B, day, row } from './run.mjs';
 
 const dates = Array.from({ length: 70 }, (_, i) => new Date(Date.parse('2026-10-20') + i * 86400000).toISOString().slice(0, 10));
@@ -16,7 +16,7 @@ const base = (ticker, bucket, extra = {}) => ({
 
 const market = (scan_date) => ({
   scan_date, warn_count: 1, spx_close: 6100, spx_support: 5950, spx_dist_sma150: 6.2, spx_dist_sma200: 8,
-  rsp_close: 182.4, s5fi: 61, s5th: 66, vix: 15.2, xlp_spx_ratio: 0.013, xlp_spx_slope21: -1.2,
+  rsp_close: 182.4, rsp_slope21: 1.1, s5fi: 61, s5th: 66, vix: 15.2, xlp_spx_ratio: 0.013, xlp_spx_slope21: -1.2,
   xly_xlp_ratio: 2.5, xly_xlp_slope21: 1.4, universe_breadth: 55, universe_breadth_n: 300, breadth_spread: 6,
   spy_wr_1w: -30, spy_wr_1d: -45, qqq_wr_1w: -25, qqq_wr_1d: -85,
   pct: { spx_dist_sma150: 60, rsp_slope21: 40, vix: 55, xlp_spx_slope21: 30, xly_xlp_slope21: 45, s5fi: 92, universe_breadth: 50, breadth_spread: 50 },

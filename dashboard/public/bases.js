@@ -1,7 +1,7 @@
 /* "בסיסים" tab — weekly base-before-breakout scan (Weinstein / Minervini / O'Neil).
  * Data: /api/base-scan, written once a week (Saturday evening) from
- * scripts/base-scan. A separate method from the daily signals grid: own API,
- * own tables, own tables on screen. Exposes window.loadBases(), called on tab open. */
+ * scripts/base-scan. A separate method from the daily signals: own API, own tables.
+ * Charts are drawn by candles.js. Exposes window.loadBases(), called on tab open. */
 (function () {
   'use strict';
 
@@ -32,20 +32,23 @@
   const UPTREND_NOTE = 'עלייה של 30%+ לפני הבסיס'; // same text as scan.py PRIOR_UPTREND_NOTE
   const uptrendTag = (r) => (String(r.notes || '').includes(UPTREND_NOTE)
     ? `<p class="bs-tags"><span class="bs-tag">${esc(UPTREND_NOTE)}</span></p>` : '');
-  const LEGEND = '<p class="bs-legend"><span class="bs-key bs-key--pivot">תקרה (פיבוט)</span>'
-    + '<span class="bs-key bs-key--stop">סטופ</span><span class="bs-key bs-key--ma30">ממוצע 30 שבועות</span>'
-    + '<span>למטה: נפח שבועי</span></p>';
+  const MA10 = '#2ad4c0';
+  const MA30 = '#ff6b35';
+  const key = (color, label) => `<span><i style="background:${color}"></i>${label}</span>`;
+  const legend = (big) => `<p class="chart-legend">${big ? key(MA10, 'ממוצע 10 שבועות') : ''}${key(MA30, 'ממוצע 30 שבועות')}`
+    + `<span>כל נר הוא שבוע${big ? '. עמודות למטה: נפח' : ''}</span></p>`;
+  const shortDate = (iso) => String(iso).split('-').reverse().join('.');
 
-  function ltr(text) { return `<span dir="ltr">${esc(text)}</span>`; }
+  function ltr(text) { return `<bdi dir="ltr">${esc(text)}</bdi>`; }
 
   function distClass(v) {
     if (v == null) return '';
-    return Number(v) >= 0 ? 'bs-up' : 'bs-dim';
+    return Number(v) >= 0 ? 'num-up' : '';
   }
 
   function stageCell(stage) {
     const good = stage === '2A' || stage === '2';
-    return `<span class="bs-stage${good ? ' bs-stage--ok' : ''}">${esc(stage ?? '—')}</span>`;
+    return `<span class="${good ? 'num-up' : ''}">${esc(stage ?? '—')}</span>`;
   }
 
   function flags(r) {
@@ -61,7 +64,7 @@
   }
 
   function lastCols(r, kind) {
-    const notes = esc(r.notes || (flags(r).join(' | ')) || '—');
+    const notes = esc(r.notes || (flags(r).join(' · ')) || '—');
     if (kind === 'partial') {
       return `<td class="bs-warn">${esc(r.filters_failed || '—')}</td><td class="bs-notes">${notes}</td>`;
     }
@@ -69,16 +72,16 @@
       const bv = r.breakout_vol_ratio;
       const strong = bv != null && Number(bv) >= BREAKOUT_VOL_MIN;
       const cell = bv == null ? '—'
-        : `${ltr('x' + Number(bv).toFixed(1))} ${strong ? 'נפח גבוה' : 'נפח חלש, חשד לפריצת שווא'}`;
-      return `<td class="${strong ? 'bs-up' : 'bs-warn'}">${cell}</td><td class="bs-notes">${notes}</td>`;
+        : `${ltr('×' + Number(bv).toFixed(1))} ${strong ? 'נפח גבוה' : 'נפח חלש, חשד לפריצת שווא'}`;
+      return `<td class="${strong ? 'num-up' : 'bs-warn'}">${cell}</td><td class="bs-notes">${notes}</td>`;
     }
     return `<td class="bs-notes">${notes}</td>`;
   }
 
   function row(r, kind) {
-    return `<tr class="bs-row" tabindex="0" data-tk="${esc(r.ticker)}" title="לחץ לגרף ופרטים">`
+    return `<tr class="bs-row" tabindex="0" data-tk="${esc(r.ticker)}">`
       + `<td class="bs-score">${num(r.score, 0)}</td>`
-      + `<td class="bs-tk">${ltr(r.ticker)}${nameLine(r.ticker)}</td>`
+      + `<td class="tk">${ltr(r.ticker)}${nameLine(r.ticker)}</td>`
       + `<td class="bs-left">${esc(r.sector || '—')}`
       + (window.subSectorOf(r.ticker) ? `<span class="sub-sector">${esc(window.subSectorOf(r.ticker))}</span>` : '')
       + '</td>'
@@ -91,7 +94,7 @@
       + `<td>${yesNo(r.tight)}</td>`
       + `<td>${yesNo(r.dryup)}</td>`
       + `<td>${r.rs_improving ? 'משתפר' : 'חלש'}</td>`
-      + `<td>${ltr(r.rvol == null ? '—' : 'x' + Number(r.rvol).toFixed(1))}</td>`
+      + `<td>${ltr(r.rvol == null ? '—' : '×' + Number(r.rvol).toFixed(1))}</td>`
       + `<td>${ltr(num(seriesByTicker[r.ticker]?.adv50, 0))}</td>`
       + `<td>${ltr(num(r.buy_pivot))}</td>`
       + `<td>${stopCell(r)}</td>`
@@ -99,15 +102,15 @@
       + '</tr>';
   }
 
-  const HEAD = ['ציון', 'מניה', 'סקטור', 'מחיר', 'פיבוט', 'מרחק', 'אורך (שבועות)', 'עומק', 'שלב',
-    'כיווץ', 'מחזור יבש', 'כוח יחסי', 'מחזור יחסי', 'נפח 50 יום', 'קנייה', 'סטופ (מהפיבוט)'];
+  const HEAD = ['ציון', 'מניה', 'ענף', 'מחיר', 'רמת הפריצה', 'מרחק ממנה', 'אורך בשבועות', 'עומק', 'שלב',
+    'התכווצות תנודתיות', 'ייבוש נפח', 'חוזק מול השוק', 'נפח מול הרגיל', 'נפח ממוצע 50 יום', 'מחיר קנייה', 'סטופ'];
 
   function table(rows, kind, emptyMsg) {
     if (!rows.length) return `<p class="bs-empty">${esc(emptyMsg)}</p>`;
-    const extra = kind === 'partial' ? ['פילטר שנכשל', 'הערות']
+    const extra = kind === 'partial' ? ['התנאי שנכשל', 'הערות']
       : kind === 'breakout' ? ['נפח הפריצה', 'הערות'] : ['הערות'];
     const head = [...HEAD, ...extra].map((h) => `<th scope="col">${esc(h)}</th>`).join('');
-    return '<div class="table-wrap bs-wrap"><table class="bs-table">'
+    return '<div class="table-wrap"><table class="bs-table">'
       + `<thead><tr>${head}</tr></thead><tbody>${rows.map((r) => row(r, kind)).join('')}</tbody></table></div>`;
   }
 
@@ -122,23 +125,28 @@
     if (kind === 'partial' && r.filters_failed) warn.push(r.filters_failed);
     if (kind === 'breakout' && bv != null && Number(bv) < BREAKOUT_VOL_MIN) warn.push('נפח פריצה חלש');
     const facts = [
-      `מרחק ${ltr(pct(r.dist_pct, true))}`,
-      `שלב ${stageCell(r.stage)}`,
-      `${num(r.base_weeks, 0)} שבועות`,
+      `בסיס של ${num(r.base_weeks, 0)} שבועות`,
       `עומק ${ltr(pct(r.base_depth_pct, false))}`,
       `סטופ ${stopCell(r)}`,
-      kind === 'breakout' && bv != null ? `נפח פריצה ${ltr('x' + Number(bv).toFixed(1))}` : '',
-      `נפח 50 יום ${ltr(num(seriesByTicker[r.ticker]?.adv50, 0))}`,
-    ].filter(Boolean).map((f) => `<span>${f}</span>`).join('');
+      kind === 'breakout' && bv != null ? `נפח הפריצה ${ltr('×' + Number(bv).toFixed(1))}` : '',
+      `ציון ${num(r.score, 0)}`,
+    ].filter(Boolean).join(' · ');
     const body = seriesByTicker[r.ticker]
-      ? `<canvas class="bs-mini" data-chart="${esc(r.ticker)}" role="img" aria-label="גרף שבועי ${esc(r.ticker)}"></canvas>`
+      ? `<canvas class="bs-canvas" data-chart="${esc(r.ticker)}" role="img" aria-label="גרף שבועי ${esc(r.ticker)}"></canvas>`
       : `<p class="bs-empty">${seriesFailed ? LOAD_FAILED : NO_DATA}</p>`;
-    return `<article class="bs-card bs-row" tabindex="0" data-tk="${esc(r.ticker)}" title="לחץ להגדלה ופרטים">`
-      + `<div class="bs-card-head"><div><b class="bs-tk">${ltr(r.ticker)}</b>${nameLine(r.ticker)}</div>`
-      + `<span class="bs-score">${num(r.score, 0)}</span></div>`
-      + `<div class="bs-facts-line">${facts}</div>${uptrendTag(r)}${body}`
-      + (warn.length ? `<p class="bs-warn bs-flags">${esc(warn.join(' | '))}</p>` : '')
-      + '</article>';
+    return `<div role="button" class="bs-card bs-row" tabindex="0" data-tk="${esc(r.ticker)}">`
+      + `<div class="bs-card-head"><div><b class="tk">${ltr(r.ticker)}</b>${nameLine(r.ticker)}</div><span>${distText(r)}</span></div>`
+      + body
+      + `<small>${facts}</small>${uptrendTag(r)}`
+      + (warn.length ? `<p class="bs-warn">${esc(warn.join(' · '))}</p>` : '')
+      + '</div>';
+  }
+
+  /** "עוד 2.5% לפריצה" below the level, "מעל רמת הפריצה ב-1.2%" above it. */
+  function distText(r) {
+    if (r.dist_pct == null) return '';
+    const by = ltr(`${Math.abs(Number(r.dist_pct)).toFixed(1)}%`);
+    return Number(r.dist_pct) >= 0 ? `<span class="num-up">מעל רמת הפריצה ב-${by}</span>` : `עוד ${by} לפריצה`;
   }
 
   function cards(rows, kind, emptyMsg) {
@@ -147,19 +155,16 @@
   }
 
   function section(title, hint, rows, kind, emptyMsg) {
-    return `<section class="bs-section"><h2 class="bs-h2">${esc(title)} <span class="bs-count">${rows.length}</span></h2>`
-      + `<p class="bs-hint">${esc(hint)}</p>${(view === 'charts' ? cards : table)(rows, kind, emptyMsg)}</section>`;
+    return `<section class="bs-section"><h2>${esc(title)} <span class="count">${rows.length}</span></h2>`
+      + `<p class="hint">${esc(hint)}</p>${(view === 'charts' ? cards : table)(rows, kind, emptyMsg)}</section>`;
   }
 
-  function chip(label, value) {
-    return `<div class="bs-chip">${esc(label)} <b>${esc(value)}</b></div>`;
-  }
+
 
   function render(data) {
     const el = root();
     if (!data.ready || !data.asof) {
-      el.innerHTML = '<div class="bs-empty-state"><span class="material-symbols-outlined" aria-hidden="true">schedule</span>'
-        + '<p>עוד אין סריקת בסיסים. הסריקה רצה בכל שבת בערב והתוצאות יופיעו כאן אחריה.</p></div>';
+      el.innerHTML = '<p class="bs-empty">עוד אין סריקת בסיסים. הסריקה רצה בכל שבת בערב והתוצאות יופיעו כאן אחריה.</p>';
       return;
     }
     currentRows = data.rows;
@@ -169,40 +174,35 @@
     const cov = data.coverage;
 
     const picker = data.dates.length > 1
-      ? `<label class="bs-picker">סריקה מתאריך <select id="bases-date">${data.dates
-        .map((d) => `<option value="${esc(d)}"${d === data.asof ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select></label>`
+      ? `<label>סריקה מתאריך <select id="bases-date">${data.dates
+        .map((d) => `<option value="${esc(d)}"${d === data.asof ? ' selected' : ''}>${esc(shortDate(d))}</option>`).join('')}</select></label>`
       : '';
     const summary = data.summary.length
       ? `<ul class="bs-summary">${data.summary.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
-    const chips = [
-      cov ? chip('בסיס תקף וקרוב לפיבוט', cov.base_near) : '',
-      chip('עברו את כל הפילטרים', near.length),
-      chip('נכשלו בפילטר אחד', partial.length),
-      chip('פריצות טריות', broke.length),
-      cov ? chip('נסרקו', `${cov.fetched}/${cov.scanned}`) : '',
-    ].join('');
+    const counts = cov ? `נסרקו ${ltr(`${cov.fetched}/${cov.scanned}`)} מניות, ב-${num(cov.base_near, 0)} מהן יש בסיס תקף קרוב לפריצה. ` : '';
 
-    el.innerHTML = '<div class="bs-head"><div>'
-      + '<h1 class="bs-h1">סריקת בסיסים לפני פריצה</h1>'
-      + `<p class="bs-sub">נתוני נרות שבועיים · נכון ל-${ltr(data.asof)} · מתעדכן בכל שבת בערב</p></div>${picker}</div>`
+    el.innerHTML = `<p class="hint">סריקה שבועית מ-${ltr(shortDate(data.asof))}, מתעדכנת בכל שבת בערב. ${counts}</p>`
       + summary
-      + `<div class="bs-chips">${chips}</div>`
-      + `<div class="bs-views" role="group" aria-label="תצוגה">${viewButton('charts', 'גרפים')}${viewButton('table', 'טבלה')}</div>`
-      + (view === 'charts' ? LEGEND : '')
-      + section('קרובות לפריצה', 'בסיס ארוך מתחת לתקרה שטוחה, עברו את כל פילטרי ההכנה לפריצה.',
-        near, 'near', 'אין בסיסים קרובים לפריצה שעברו את כל הפילטרים.')
-      + section('נכשלו בפילטר אחד בלבד', 'בסיס תקף וקרוב לפיבוט. הפילטר שנכשל מוצג ליד כל מניה.',
-        partial, 'partial', 'אין מניות שנכשלו בפילטר אחד בלבד.')
-      + section('פריצות טריות', 'פרצו את התקרה בשבוע או בשבועיים האחרונים. בדוק נפח פריצה לפני כניסה.',
-        broke, 'breakout', 'אין ניירות שפרצו את התקרה לאחרונה.')
-      + '<p class="bs-foot">זו סריקה טכנית, לא ייעוץ השקעות.</p>';
+      + `<div class="tools"><div class="bs-views" role="group" aria-label="תצוגה">${viewButton('charts', 'גרפים')}${viewButton('table', 'טבלה')}</div>${picker}</div>`
+      + (view === 'charts' ? legend(false) : '')
+      + section('קרובות לפריצה', 'בסיס ארוך מתחת לתקרה שטוחה. עברו את כל התנאים.',
+        near, 'near', 'אין כרגע בסיסים קרובים לפריצה שעברו את כל התנאים.')
+      + section('נכשלו בתנאי אחד', 'בסיס תקף וקרוב לפריצה. התנאי שנכשל מופיע ליד כל מניה.',
+        partial, 'partial', 'אין מניות שנכשלו בתנאי אחד בלבד.')
+      + section('פרצו לאחרונה', 'פרצו את התקרה בשבוע או בשבועיים האחרונים. לבדוק את נפח הפריצה לפני כניסה.',
+        broke, 'breakout', 'אין מניות שפרצו לאחרונה.')
+      + '<p class="hint">זו סריקה טכנית, לא ייעוץ השקעות.</p>';
 
     el.querySelectorAll('[data-view]').forEach((b) => {
-      b.addEventListener('click', () => { view = b.dataset.view; render(lastData); });
+      b.addEventListener('click', () => {
+        view = b.dataset.view;
+        render(lastData);
+        el.querySelector(`[data-view="${view}"]`).focus(); // the buttons were redrawn
+      });
     });
     el.querySelectorAll('canvas[data-chart]').forEach((cv) => {
       const r = currentRows.find((x) => x.ticker === cv.dataset.chart);
-      if (r) watchChart(cv, r, seriesByTicker[r.ticker], false);
+      if (r) mountChart(cv, r, seriesByTicker[r.ticker]);
     });
 
     el.querySelectorAll('.bs-row').forEach((tr) => {
@@ -253,115 +253,25 @@
       loaded = true;
     } catch (e) {
       console.error('base-scan load failed', e);
+      if (request !== latestRequest) return;
+      loaded = false;
       el.innerHTML = '<p class="bs-empty">טעינת סריקת הבסיסים נכשלה. נסה לרענן.</p>';
     } finally {
-      el.removeAttribute('aria-busy');
+      if (request === latestRequest) el.removeAttribute('aria-busy');
     }
   }
 
-  /* ── Weekly candle chart: candles, volume, SMA 10w/30w, pivot, stop ── */
-  function cssVar(name, fallback) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-  }
-
-  function drawCandles(canvas, r, ser, big) {
-    const W = canvas.clientWidth;
-    const H = canvas.clientHeight;
-    if (!W || !H) return;
-    const ratio = window.devicePixelRatio || 1;
-    canvas.width = Math.round(W * ratio);
-    canvas.height = Math.round(H * ratio);
-    const g = canvas.getContext('2d');
-    g.setTransform(ratio, 0, 0, ratio, 0, 0);
-
-    const pivot = r.buy_pivot ?? r.pivot;
-    const n = ser.d.length;
-    const right = 52;
-    const plotW = W - right;
-    const priceH = H * (ser.v ? 0.76 : 0.96) - (big ? 14 : 0);
-    const values = [...(ser.l || ser.c), ...(ser.h || ser.c), pivot, r.stop]
-      .filter((v) => v != null && Number(v) > 0).map(Number);
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    const y = (v) => 6 + (priceH - 10) * (1 - (v - min) / (max - min || 1));
-    const step = plotW / n;
-    const x = (i) => step * (i + 0.5);
-    const up = cssVar('--up', '#2ecc71');
-    const down = '#ff5c6c';
-    const muted = cssVar('--muted', '#93a7c6');
-
-    const maxVol = ser.v ? Math.max(...ser.v.map((v) => Number(v) || 0), 1) : 0;
-    const volBottom = H - (big ? 14 : 0);
-    for (let i = 0; i < n; i += 1) {
-      if (!ser.o) break;
-      const o = ser.o[i];
-      const c = ser.c[i];
-      if (o == null || c == null || ser.h[i] == null || ser.l[i] == null) continue;
-      const color = c >= o ? up : down;
-      const bw = Math.max(1, step * 0.65);
-      g.strokeStyle = color;
-      g.fillStyle = color;
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(x(i), y(ser.h[i]));
-      g.lineTo(x(i), y(ser.l[i]));
-      g.stroke();
-      g.fillRect(x(i) - bw / 2, Math.min(y(o), y(c)), bw, Math.max(1, Math.abs(y(o) - y(c))));
-      const vh = (volBottom - priceH - 4) * ((ser.v[i] || 0) / maxVol);
-      g.globalAlpha = 0.55;
-      g.fillRect(x(i) - bw / 2, volBottom - vh, bw, vh);
-      g.globalAlpha = 1;
-    }
-
-    function path(data, color, width) {
-      g.strokeStyle = color;
-      g.lineWidth = width;
-      g.beginPath();
-      let started = false;
-      data.forEach((v, i) => {
-        if (v == null) return;
-        if (started) g.lineTo(x(i), y(v)); else g.moveTo(x(i), y(v));
-        started = true;
-      });
-      g.stroke();
-    }
-    if (!ser.o) path(ser.c, cssVar('--text', '#e8eef8'), 1.6); // older scans have closes only
-    if (big) path(ser.m10, '#2ad4c0', 1);
-    path(ser.m30, '#ffa940', 1.5);
-
-    function level(v, color, dash) {
-      if (v == null || !(Number(v) > 0)) return;
-      g.setLineDash(dash);
-      g.strokeStyle = color;
-      g.lineWidth = 1.2;
-      g.beginPath();
-      g.moveTo(0, y(v));
-      g.lineTo(plotW, y(v));
-      g.stroke();
-      g.setLineDash([]);
-      g.fillStyle = color;
-      g.font = '11px sans-serif';
-      g.textAlign = 'left';
-      g.direction = 'ltr';
-      g.fillText(num(v), plotW + 4, y(v) + 4);
-    }
-    level(pivot, '#ffd166', [6, 4]);
-    level(r.stop, down, [2, 3]);
-
-    if (big) {
-      g.fillStyle = muted;
-      g.font = '11px sans-serif';
-      g.direction = 'ltr';
-      g.textAlign = 'left';
-      g.fillText(ser.d[0], 0, H - 2);
-      g.textAlign = 'right';
-      g.fillText(ser.d[n - 1], plotW, H - 2);
-    }
-  }
-
-  /* Draws once the canvas has a size, and again when the size changes. */
-  function watchChart(canvas, r, ser, big) {
-    new ResizeObserver(() => drawCandles(canvas, r, ser, big)).observe(canvas);
+  /** Weekly candles with the breakout level and the stop. `readout` marks the big chart. */
+  function mountChart(canvas, r, ser, readout) {
+    window.mountCandles(canvas, ser, {
+      averages: [...(readout ? [{ data: ser.m10 || [], color: MA10 }] : []), { data: ser.m30 || [], color: MA30 }],
+      levels: [
+        { value: r.buy_pivot ?? r.pivot, color: '#ffd166', label: 'רמת הפריצה', dash: [6, 4] },
+        { value: r.stop, color: '#f87171', label: 'סטופ', dash: [2, 3], below: true },
+      ],
+      volume: !!readout,
+      readout,
+    });
   }
 
   function closeDetail() {
@@ -374,7 +284,15 @@
     opener = null;
   }
 
-  function onDetailKey(ev) { if (ev.key === 'Escape') closeDetail(); }
+  function onDetailKey(ev) {
+    if (ev.key === 'Escape') { closeDetail(); return; }
+    if (ev.key !== 'Tab') return;
+    // The page behind is covered: Tab goes round inside the dialog.
+    const items = [...document.querySelectorAll('#bs-modal button, #bs-modal a, #bs-modal canvas[tabindex]')];
+    const at = items.indexOf(document.activeElement) + (ev.shiftKey ? -1 : 1);
+    ev.preventDefault();
+    items[(at + items.length) % items.length].focus();
+  }
 
   function line(label, value, cls) {
     return `<div class="bs-kv"><span>${esc(label)}</span><b class="${cls || ''}">${value}</b></div>`;
@@ -387,25 +305,25 @@
     const fl = flags(r);
     return '<div class="bs-kvs">'
       + line('מחיר', ltr(num(r.close)))
-      + line('פיבוט (נקודת קנייה)', ltr(num(r.buy_pivot ?? r.pivot)))
-      + line('מרחק מהפיבוט', ltr(pct(r.dist_pct, true)), distClass(r.dist_pct))
+      + line('רמת הפריצה', ltr(num(r.buy_pivot ?? r.pivot)))
+      + line('מרחק מרמת הפריצה', ltr(pct(r.dist_pct, true)), distClass(r.dist_pct))
       + line('סטופ', stopCell(r), r.stop_wide ? 'bs-warn' : '')
       + line('אורך הבסיס', `${num(r.base_weeks, 0)} שבועות`)
       + line('עומק', ltr(pct(r.base_depth_pct, false)))
       + line('נגיעות בתקרה', num(r.touches, 0))
-      + line('שלב ויינשטיין', stageCell(r.stage))
-      + line('כיווץ תנודתיות', yesNo(r.tight))
+      + line('שלב המגמה', stageCell(r.stage))
+      + line('התכווצות תנודתיות', yesNo(r.tight))
       + line('ייבוש נפח', yesNo(r.dryup))
-      + line('חוזק יחסי 10 שבועות', ltr(rs))
+      + line('חוזק מול השוק, 10 שבועות', ltr(rs))
       + line('ממוצעים 10/30/50/150/200', ser ? (ser.mas_ok ? 'מתכנסים או שטוחים' : 'לא מתכנסים') : '—')
       + line('ממוצע 30 שבועות', ser ? (ser.ma30w_ok ? 'שטוח או עולה' : 'יורד') : '—')
       + line('נפח ממוצע 50 יום', `${ltr(adv)}${r.low_liquidity ? ' (נמוך)' : ''}`, r.low_liquidity ? 'bs-warn' : '')
-      + line('נפח פריצה', r.breakout_vol_ratio == null ? '—' : ltr('x' + Number(r.breakout_vol_ratio).toFixed(1)))
+      + line('נפח הפריצה', r.breakout_vol_ratio == null ? '—' : ltr('×' + Number(r.breakout_vol_ratio).toFixed(1)))
       + '</div>'
       + uptrendTag(r)
-      + (fl.length ? `<p class="bs-warn bs-flags">${esc(fl.join(' | '))}</p>` : '')
-      + (r.filters_failed ? `<p class="bs-warn bs-flags">פילטר שנכשל: ${esc(r.filters_failed)}</p>` : '')
-      + `<a class="bs-tv" href="https://www.tradingview.com/chart/?symbol=${tvSymbol}" target="_blank" rel="noopener noreferrer">פתח ב-TradingView</a>`;
+      + (fl.length ? `<p class="bs-warn">${esc(fl.join(' · '))}</p>` : '')
+      + (r.filters_failed ? `<p class="bs-warn">התנאי שנכשל: ${esc(r.filters_failed)}</p>` : '')
+      + `<a class="dd-tv-link" href="https://www.tradingview.com/chart/?symbol=${tvSymbol}" target="_blank" rel="noopener noreferrer">פתח בטריידינג-וויו</a>`;
   }
 
   function noChart(modal, text) {
@@ -422,16 +340,17 @@
     m.id = 'bs-modal';
     m.className = 'bs-modal-overlay';
     m.innerHTML = '<div class="bs-modal" role="dialog" aria-modal="true" aria-labelledby="bs-modal-title">'
-      + `<div class="bs-modal-head"><h2 id="bs-modal-title" class="bs-h2">${ltr(r.ticker)} <span class="bs-count">${esc([r.sector, window.subSectorOf(r.ticker)].filter(Boolean).join(' · '))}</span></h2>`
-      + '<button type="button" class="bs-close" aria-label="סגור">✕</button></div>'
-      + '<div class="bs-modal-body"><div><div class="bs-chart-box" dir="ltr"><canvas id="bs-chart" role="img" aria-label="גרף שבועי"></canvas></div>'
-      + LEGEND + '</div>'
+      + `<header class="dd-head"><div><h2 class="dd-ticker" id="bs-modal-title">${ltr(r.ticker)}</h2>`
+      + `<p class="dd-sub">${esc([r.sector, window.subSectorOf(r.ticker)].filter(Boolean).join(' · '))}</p></div>`
+      + '<button type="button" class="btn-close" aria-label="סגירה"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>'
+      + `<div class="bs-modal-body"><div><div class="bs-chart-box"><canvas class="bs-canvas" role="img" aria-label="גרף שבועי של ${esc(r.ticker)}. חצים ימינה ושמאלה עוברים בין השבועות"></canvas>`
+      + `<p class="chart-readout" role="status"></p>${legend(true)}</div></div>`
       + '<div id="bs-facts"></div></div></div>';
     document.body.appendChild(m);
     document.body.style.overflow = 'hidden';
     m.addEventListener('click', (ev) => { if (ev.target === m) closeDetail(); });
-    m.querySelector('.bs-close').addEventListener('click', closeDetail);
-    m.querySelector('.bs-close').focus();
+    m.querySelector('.btn-close').addEventListener('click', closeDetail);
+    m.querySelector('.btn-close').focus();
     document.addEventListener('keydown', onDetailKey);
     const facts = m.querySelector('#bs-facts');
     facts.innerHTML = detailFacts(r, null);
@@ -443,7 +362,7 @@
       const ser = await resp.json();
       if (!document.getElementById('bs-modal')) return; // closed while loading
       facts.innerHTML = detailFacts(r, ser);
-      watchChart(m.querySelector('#bs-chart'), r, ser, true);
+      mountChart(m.querySelector('canvas'), r, ser, m.querySelector('.chart-readout'));
     } catch (e) {
       console.error('base-scan series load failed', e);
       noChart(m, LOAD_FAILED);

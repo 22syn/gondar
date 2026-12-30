@@ -3,8 +3,15 @@
 Cloudflare Pages app over D1 (`lean-radar`). Data from the daily scan.
 
 Styled with the **XSHEVA design system** (`colors_and_type.css` in the Xsheva
-Design System project): single accent `#FF6B35` on `#101622`, Space Grotesk,
-Material Symbols Outlined for every icon, no emoji.
+Design System project): single accent `#FF6B35` on `#101622`, Material Symbols
+Outlined for every icon, no emoji. Text is IBM Plex Sans Hebrew, because Space
+Grotesk has no Hebrew letters; Space Grotesk is used for the GONDAR wordmark only.
+
+Screens: signals (first screen), bases, market, TradingView lists, how it works.
+Under 900px the table becomes cards and the menu moves to the bottom. Each thing
+has one Hebrew name everywhere; `SIGNAL_META` and `COLS` in `public/app.js` hold
+the names, and the "how it works" screen builds its name table from them.
+`public/candles.js` draws every candle chart (stock panel and bases).
 
 ## Names that are deliberately still "Lean"
 

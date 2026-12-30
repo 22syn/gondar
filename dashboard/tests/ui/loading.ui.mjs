@@ -20,7 +20,7 @@ export default [
     await page.click('#btn-prev-day');
     await page.click('#btn-next-day');
     await page.waitForTimeout(1000);
-    assert.equal(await text(page, '#selected-date'), DAY_B);
+    assert.equal(await text(page, '#selected-date'), DAY_B.split('-').reverse().join('.'));
     assert.match(await text(page, '#grid-body'), /BBB/);
     assert.doesNotMatch(await text(page, '#grid-body'), /OLD/);
   }],
@@ -65,8 +65,13 @@ export default [
   }],
 
   ['a ticker hidden by a filter is not reported as missing from the scan', async ({ open }) => {
-    const { page } = await open({ api: { '/api/tickers': [{ ticker: 'AAA', appearances: 3, last_seen: DAY_B }] } });
-    await page.selectOption('#f-signal', 'breakout');
+    const { page } = await open({
+      api: {
+        '/api/tickers': [{ ticker: 'AAA', appearances: 3, last_seen: DAY_B }],
+        '/api/signals': [row('AAA'), row('BBB', { signal: 'breakout', signals: 'breakout' })],
+      },
+    });
+    await page.click('.chip[data-signal="breakout"]');
     await page.fill('#search', 'AAA');
     assert.equal(await page.locator('#ticker-miss').isHidden(), true);
     assert.match(await text(page, '#state-msg'), /סינון פעיל מסתיר/);
@@ -78,16 +83,19 @@ export default [
       first_seen: DAY_A, last_seen: DAY_A, scanned_days: 2,
     };
     const { page } = await open({ api: { '/api/ticker': history } });
+    await page.click('.chip[data-signal="pullback"]');
+    await page.click('#btn-more');
     await page.selectOption('#f-region', 'TASE');
-    await page.selectOption('#f-signal', 'breakout');
     await page.check('#f-grad');
+    await page.check('#f-hide4');
     await page.fill('#search', 'AAA');
     await page.press('#search', 'Enter');
     await page.click('.th-jump');
     await page.waitForFunction(() => document.querySelector('#grid-body').children.length > 0);
     assert.equal(await page.inputValue('#f-region'), '');
-    assert.equal(await page.inputValue('#f-signal'), '');
+    assert.equal(await page.getAttribute('.chip[data-signal=""]', 'aria-pressed'), 'true');
     assert.equal(await page.isChecked('#f-grad'), false);
+    assert.equal(await page.isChecked('#f-hide4'), false);
   }],
 
   ['data older than four days is flagged', async ({ open }) => {

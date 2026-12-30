@@ -67,16 +67,18 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
     const hq = buildHistoryRowsQuery(dateSeq);
     const hist = await env.DB.prepare(hq.sql).bind(...hq.params).all<HistoryRow>();
     let historyRows = (hist.results ?? []) as HistoryRow[];
+    let setupRows: SetupRowD1[] | null = null;
     try {
       const oldest = dateSeq[dateSeq.length - 1] ?? targetDate;
       const hsq = buildSetupRowsQuery({ from: oldest, to: targetDate });
       const setupHist = await env.DB.prepare(hsq.sql).bind(...hsq.params).all<SetupRowD1>();
-      historyRows = withMergedScores(historyRows, (setupHist.results ?? []) as SetupRowD1[]);
+      setupRows = (setupHist.results ?? []) as SetupRowD1[];
+      historyRows = withMergedScores(historyRows, setupRows);
     } catch {
       // setup table absent — lean history scores are still correct.
     }
 
-    return Response.json(enrichRows(dayRows, historyRows, dateSeq));
+    return Response.json(enrichRows(dayRows, historyRows, dateSeq, setupRows));
   } catch {
     // Resilient fallback: return un-enriched day rows if enrichment fails.
     return Response.json(dayRows);
