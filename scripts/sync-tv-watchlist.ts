@@ -36,6 +36,17 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { chromium, type BrowserContext, type Page } from 'playwright';
 import { execSync } from 'node:child_process';
+import { getLastTradingDay } from '../src/utils/tradingDate.js';
+import {
+    expectedContents,
+    parseScanDate,
+    pickScanRun,
+    resolveFirstSeen,
+    signalDateOf,
+    syncFailed,
+    type TvStateEntry,
+    type WorkflowRun,
+} from '../src/utils/tvSyncState.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -51,7 +62,7 @@ const TV_COOKIES_FILE = process.env.TV_COOKIES_FILE ?? '';
 fs.mkdirSync(path.dirname(PROFILE_DIR), { recursive: true });
 fs.mkdirSync(LOG_DIR, { recursive: true });
 
-const REPO = 'KobiHaz/StockMarketBot';
+const REPO = process.env.GITHUB_REPOSITORY ?? '22syn/gondar';
 
 // TradingView DOM selectors — update when TV changes their HTML.
 const TV_SELECTORS = {
@@ -115,15 +126,22 @@ function historyPathFor(watchlistName: string): string {
     return path.join(os.homedir(), '.cache', 'svr-tv-sync', `ticker-history-${safe}.json`);
 }
 
-// First-seen tracking — records the EARLIEST date each ticker appeared as a
-// target for a given watchlist. Used as the "signal date" by the downstream
-// watchlist health-check (telegram-mcp/watchlist-health.js). Distinct from the
-// last-seen history used for staleness pruning.
+// First-seen tracking — records the scan date on which each ticker entered a
+// given watchlist; it restarts when the ticker left and came back. Used as the
+// "signal date" by the downstream watchlist health-check (telegram-mcp/
+// watchlist-health.js). Distinct from the last-seen history used for staleness
+// pruning.
 function firstSeenPathFor(watchlistName: string): string {
     const safe = watchlistName.replace(/[^a-zA-Z0-9-]/g, '_');
     return path.join(os.homedir(), '.cache', 'svr-tv-sync', `ticker-firstseen-${safe}.json`);
 }
-function recordFirstSeen(watchlistName: string, symbols: string[]): Record<string, string> {
+function recordFirstSeen(
+    watchlistName: string,
+    target: string[],
+    current: string[],
+    previous: TvStateEntry[] | undefined,
+    scanDate: string
+): Record<string, string> {
     const p = firstSeenPathFor(watchlistName);
     let h: Record<string, string> = {};
     if (fs.existsSync(p)) {
@@ -133,11 +151,7 @@ function recordFirstSeen(watchlistName: string, symbols: string[]): Record<strin
             h = {};
         }
     }
-    const today = new Date().toISOString().slice(0, 10);
-    for (const s of symbols) {
-        const key = s.split(':').pop()!.toUpperCase();
-        if (!h[key]) h[key] = today; // only set on first appearance
-    }
+    h = resolveFirstSeen({ target, current, previous, firstSeen: h, scanDate });
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, JSON.stringify(h, null, 2));
     return h;
@@ -145,7 +159,10 @@ function recordFirstSeen(watchlistName: string, symbols: string[]): Record<strin
 
 // Accumulated snapshot of what is actually in each TV list after the sync run.
 // Written to ~/telegram-mcp/data/tv-state.json for the health-check.
-const STATE_SNAPSHOT: Record<string, Array<{ ticker: string; signalDate: string; exchange?: string }>> = {};
+const STATE_SNAPSHOT: Record<string, TvStateEntry[]> = {};
+const TV_STATE_PATH = IS_CI
+    ? path.join(process.env.GITHUB_WORKSPACE ?? process.cwd(), 'results', 'tv-state.json')
+    : path.join(os.homedir(), 'telegram-mcp', 'data', 'tv-state.json');
 
 type TvStateWatchlists = typeof STATE_SNAPSHOT;
 
@@ -251,12 +268,13 @@ function downloadLatestArtifactDir(workflow: string): string | null {
     if (artifactDirCache.has(workflow)) return artifactDirCache.get(workflow)!;
     log(`🔎 Looking for latest "${workflow}" artifact via gh CLI...`);
     try {
-        const runId = execSync(
-            `gh run list --workflow="${workflow}" --status=success --limit 1 --json databaseId -q '.[0].databaseId' --repo ${REPO}`,
+        const runs = JSON.parse(execSync(
+            `gh run list --workflow="${workflow}" --status=success --limit 20 --json databaseId,event --repo ${REPO}`,
             { encoding: 'utf8' }
-        ).trim();
+        )) as WorkflowRun[];
+        const runId = pickScanRun(runs)?.databaseId;
         if (!runId) {
-            log(`⚠️ No successful runs for "${workflow}"`);
+            log(`⚠️ No successful scheduled or manual runs for "${workflow}"`);
             artifactDirCache.set(workflow, null);
             return null;
         }
@@ -507,8 +525,9 @@ async function openWatchlist(
     return true;
 }
 
-async function readCurrentSymbols(page: Page): Promise<string[]> {
+async function readCurrentSymbols(page: Page): Promise<{ symbols: string[]; partial: boolean }> {
     const all = new Set<string>();
+    let partial = false;
 
     const containerHandle = await page.evaluateHandle(() => {
         const candidates = [
@@ -583,6 +602,7 @@ async function readCurrentSymbols(page: Page): Promise<string[]> {
                     throw new Error(`watchlist scroll exceeded ${Math.round(SCROLL_DEADLINE_MS / 1000)}s in --replace mode`);
                 }
                 log(`  ⚠️ watchlist scroll exceeded ${Math.round(SCROLL_DEADLINE_MS / 1000)}s — using partial read`);
+                partial = true;
                 break;
             }
             await container.evaluate((el, p) => {
@@ -609,7 +629,7 @@ async function readCurrentSymbols(page: Page): Promise<string[]> {
 
     const list = [...all];
     log(`  (scrolled watchlist → ${list.length} unique rows)`);
-    return list;
+    return { symbols: list, partial };
 }
 
 async function jsClick(page: Page, selector: string): Promise<boolean> {
@@ -745,7 +765,8 @@ async function removeSymbol(page: Page, symbol: string): Promise<boolean> {
 async function syncWatchlist(
     page: Page,
     target: string[],
-    watchlistName: string
+    watchlistName: string,
+    scanDate: string
 ): Promise<void> {
     log(`\n═══ SYNCING "${watchlistName}" ═══`);
     log(`📋 Target (${target.length}): ${target.join(', ') || '—'}`);
@@ -756,14 +777,15 @@ async function syncWatchlist(
         return;
     }
 
-    const current = await readCurrentSymbols(page);
+    const { symbols: current, partial } = await readCurrentSymbols(page);
     log(`📋 Current in TV (${current.length}): ${current.join(', ') || '—'}`);
 
     const historyPath = historyPathFor(watchlistName);
     recordSeenTickers(historyPath, target);
     const adopted = adoptUntrackedTickers(historyPath, current);
     if (adopted > 0) log(`🕰️  adopted ${adopted} untracked TV symbol(s) into the staleness clock`);
-    const firstSeen = recordFirstSeen(watchlistName, target);
+    const previous = loadPreviousState(TV_STATE_PATH)[watchlistName];
+    const firstSeen = recordFirstSeen(watchlistName, target, current, previous, scanDate);
 
     // Build exchange map from the raw target list (e.g. "TASE:RMLI" → RMLI: TASE),
     // merged with the persistent registry so foreign tickers keep their tag even
@@ -841,16 +863,11 @@ async function syncWatchlist(
     }
 
     // Record the post-sync expected contents into the state snapshot.
-    // Expected = (current ∪ toAdd) − toRemove.
-    const removedSet = new Set(toRemove.map(normalize));
-    const finalSet = new Set<string>();
-    for (const s of current) finalSet.add(normalize(s));
-    for (const s of toAdd) finalSet.add(normalize(s));
-    for (const s of removedSet) finalSet.delete(s);
+    const expected = expectedContents({ current, toAdd, toRemove, previous, partialRead: partial });
 
-    STATE_SNAPSHOT[watchlistName] = [...finalSet].map((ticker) => ({
+    STATE_SNAPSHOT[watchlistName] = expected.map((ticker) => ({
         ticker,
-        signalDate: firstSeen[ticker] ?? new Date().toISOString().slice(0, 10),
+        signalDate: signalDateOf(ticker, firstSeen, previous, scanDate),
         ...(exchangeMap[ticker] ? { exchange: exchangeMap[ticker] } : {}),
     }));
 }
@@ -911,7 +928,7 @@ async function runGranular(page: Page): Promise<number> {
             console.log(JSON.stringify({ mode: 'read', watchlist: READ_LIST, error: 'watchlist not found' }));
             return 1;
         }
-        const symbols = await readCurrentSymbols(page);
+        const { symbols } = await readCurrentSymbols(page);
         console.log(JSON.stringify({ mode: 'read', watchlist: READ_LIST, symbols }));
         return 0;
     }
@@ -1157,6 +1174,7 @@ async function main() {
                 continue;
             }
             const target = parseWatchlist(resolvedFile);
+            const scanDate = parseScanDate(fs.readFileSync(resolvedFile, 'utf8')) ?? getLastTradingDay();
             if (target.length === 0) {
                 log(`📭 "${t.name}" target is empty — clearing TV list via staleness only`);
             }
@@ -1165,7 +1183,7 @@ async function main() {
             // continue — a single stalled/failed list must not abort the run.
             const runList = () =>
                 tryWithin(PER_LIST_TIMEOUT_MS, async () => {
-                    await syncWatchlist(page, target, t.name);
+                    await syncWatchlist(page, target, t.name, scanDate);
                     return true;
                 });
             let listOk = await runList();
@@ -1197,28 +1215,25 @@ async function main() {
         // Persist TV-state snapshot for the watchlist health-check.
         // Only write in full 4-list mode (single-list runs would clobber siblings).
         if (!SINGLE_LIST_MODE && Object.keys(STATE_SNAPSHOT).length > 0) {
-            const tvStatePath = IS_CI
-                ? path.join(process.env.GITHUB_WORKSPACE ?? process.cwd(), 'results', 'tv-state.json')
-                : path.join(os.homedir(), 'telegram-mcp', 'data', 'tv-state.json');
             try {
-                fs.mkdirSync(path.dirname(tvStatePath), { recursive: true });
+                fs.mkdirSync(path.dirname(TV_STATE_PATH), { recursive: true });
                 // Carry forward lists this run did not touch. A list whose
                 // source file is missing (scan didn't emit it, artifact not
                 // published yet) is skipped, not emptied — dropping it here
                 // would tell the dashboard the list is empty while the symbols
                 // are still sitting in TradingView.
                 fs.writeFileSync(
-                    tvStatePath,
+                    TV_STATE_PATH,
                     JSON.stringify(
                         {
                             updatedAt: new Date().toISOString().slice(0, 10),
-                            watchlists: { ...loadPreviousState(tvStatePath), ...STATE_SNAPSHOT },
+                            watchlists: { ...loadPreviousState(TV_STATE_PATH), ...STATE_SNAPSHOT },
                         },
                         null,
                         2
                     )
                 );
-                log(`🗂  TV state snapshot → ${tvStatePath}`);
+                log(`🗂  TV state snapshot → ${TV_STATE_PATH}`);
             } catch (e) {
                 log(`⚠️ Could not write tv-state.json: ${(e as Error).message}`);
             }
@@ -1227,8 +1242,11 @@ async function main() {
         // session (lists "not found", create timed out) still ended green, so
         // tv-state.json sat frozen for three months with no alert. One flaky
         // list stays a warning; zero lists synced is a failure.
-        if (listsFailed > 0 && listsSynced === 0) {
-            log(`❌ No watchlist synced (${listsFailed} failed) — TradingView session likely expired. Refresh the TV_COOKIES secret.`);
+        // So is a run where every list file was missing: nothing was processed.
+        if (syncFailed(listsSynced)) {
+            log(listsFailed > 0
+                ? `❌ No watchlist synced (${listsFailed} failed) — TradingView session likely expired. Refresh the TV_COOKIES secret.`
+                : '❌ No watchlist synced — no list file was found (artifact download failed or empty).');
             process.exitCode = 1;
         }
     } catch (e) {
