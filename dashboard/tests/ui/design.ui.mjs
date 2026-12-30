@@ -245,4 +245,29 @@ export default [
       assert.doesNotMatch(await page.locator('main').innerText(), /טוען/, tab);
     }
   }],
+
+  ['the side menu closes, still works, and stays closed after a reload', async ({ open }) => {
+    const { page, errors } = await open({ api: full });
+    const width = () => page.evaluate(() => document.querySelector('.side').offsetWidth);
+    const wide = await width();
+    await page.focus('#btn-menu');
+    await page.keyboard.press('Enter');
+    assert.ok(await width() < wide / 2);
+    assert.equal(await page.getAttribute('#btn-menu', 'aria-expanded'), 'false');
+    assert.equal(await page.getAttribute('#tab-bases', 'title'), 'בסיסים');
+    await page.getByRole('tab', { name: 'השוק' }).click();
+    assert.equal(await page.locator('#view-market').isVisible(), true);
+    await page.reload();
+    await page.waitForSelector('#grid-body tr');
+    assert.ok(await width() < wide / 2);
+    // The phone menu is not affected by it.
+    await page.setViewportSize({ width: 390, height: 800 });
+    assert.equal(await page.locator('#btn-menu').isVisible(), false);
+    assert.equal(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#tab-bases')).fontSize) > 10), true);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.click('#btn-menu');
+    assert.equal(await width(), wide);
+    assert.equal(await page.getAttribute('#tab-bases', 'title'), '');
+    assert.deepEqual(errors, []);
+  }],
 ];
