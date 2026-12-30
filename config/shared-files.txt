@@ -28,6 +28,7 @@
 # copies legitimately differ — listing the list would deadlock the first PR.
 
 .github/workflows/branch-drift.yml
+scripts/artifact-crypt.mjs
 scripts/check-branch-drift.sh
 src/config/israeliNames.json
 src/services/finnhubFundamentals.ts

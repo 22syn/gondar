@@ -68,22 +68,44 @@ jobs:
           # "Universe sheet merged" only after the sheet write succeeds. No
           # such line means nothing reached the sheet, which is a real failure.
           set +e
-          npm run sync-friend-watchlists 2>&1 | tee /tmp/sync.log
+          mkdir -p "$RUNNER_TEMP/plain"
+          npm run sync-friend-watchlists > "$RUNNER_TEMP/plain/sync.txt" 2>&1
           set -e
 
-          if ! grep -q "Universe sheet merged" /tmp/sync.log; then
+          if ! grep -q "Universe sheet merged" "$RUNNER_TEMP/plain/sync.txt"; then
             echo "::error::Sync did not reach the sheet — no merge line in output"
             exit 1
           fi
 
-          failed=$(grep -c "❌" /tmp/sync.log || true)
+          failed=$(grep -c "❌" "$RUNNER_TEMP/plain/sync.txt" || true)
           if [ "$failed" -gt 0 ]; then
             echo "::warning::$failed watchlist source(s) failed to fetch — merged what resolved; they retry next run"
           fi
-          grep "Universe sheet merged" /tmp/sync.log
+          grep "Universe sheet merged" "$RUNNER_TEMP/plain/sync.txt"
 
       # watchlist-sources.json is written from a secret. The job never commits
       # anything, but deleting it keeps it out of any future artifact upload.
       - name: Remove decoded sources file
         if: always()
         run: rm -f watchlist-sources.json
+
+      # Artifacts and logs of a public repository are open to anyone, so uploads
+      # are encrypted (scripts/artifact-crypt.mjs) and detailed output goes to a
+      # file inside the encrypted artifact, not to the log. No key: no upload.
+      - name: Encrypt run log
+        if: always()
+        env:
+          ARTIFACT_KEY: ${{ secrets.ARTIFACT_KEY }}
+        run: |
+          [ -d "$RUNNER_TEMP/plain" ] || exit 0
+          node scripts/artifact-crypt.mjs encrypt "$RUNNER_TEMP/enc-log" "$RUNNER_TEMP/plain"
+
+      - name: Upload run log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: watchlist-sync-log
+          path: ${{ runner.temp }}/enc-log/
+          compression-level: 0  # already compressed
+          retention-days: 30
+          if-no-files-found: ignore
