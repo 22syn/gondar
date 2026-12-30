@@ -1651,7 +1651,22 @@ function switchTab(name) {
 
 /* ─── Boot ────────────────────────────────────────────────────────────────── */
 
+/** Open or close the side menu (wide screens only) and remember the choice in this browser. */
+function setMenu(open) {
+  const btn = $('#btn-menu');
+  $('.side').classList.toggle('is-closed', !open);
+  btn.setAttribute('aria-expanded', open);
+  btn.firstElementChild.textContent = open ? 'chevron_right' : 'chevron_left';
+  btn.lastElementChild.textContent = open ? 'סגור תפריט' : 'פתח תפריט';
+  document.querySelectorAll('.side .tab').forEach((b) => { b.title = open ? '' : b.lastChild.textContent; });
+  try { localStorage.setItem('menu', open ? 'open' : 'closed'); } catch { /* storage blocked: the choice lasts until a reload */ }
+}
+
 async function boot() {
+  let menu = null;
+  try { menu = localStorage.getItem('menu'); } catch { /* storage blocked */ }
+  if (menu === 'closed') setMenu(false);
+
   // Wire filter controls
   ['#search', '#f-region', '#f-stage2', '#f-grad', '#f-hide4'].forEach((sel) =>
     $(sel).addEventListener('input', renderTable)
@@ -1698,6 +1713,7 @@ async function boot() {
     switchTab(next);
     $(`#tab-${next}`).focus();
   });
+  $('#btn-menu').addEventListener('click', () => setMenu($('#btn-menu').getAttribute('aria-expanded') !== 'true'));
   $('#market-strip').addEventListener('click', () => { switchTab('market'); $('#tab-market').focus(); });
 
   // Signal chips, sorting and the extra filters

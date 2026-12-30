@@ -146,6 +146,14 @@ html .material-symbols-outlined { direction: inherit; }
 .tab:hover { background: var(--hover); }
 .tab[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
 
+/* Closed menu: icons only. The names stay in the markup for screen readers and as tooltips. */
+@media (min-width: 901px) {
+  .side.is-closed { width: 76px; }
+  .side.is-closed .brand { display: none; }
+  .side.is-closed .tab { justify-content: center; gap: 0; padding: 0; font-size: 0; }
+  .side.is-closed .tab .material-symbols-outlined { margin: 0; font-size: 21px; }
+}
+
 main { flex: 1; min-width: 0; padding: 28px clamp(16px, 3vw, 40px) 48px; }
 main > * { max-width: 1180px; margin-inline: auto; }
 .page-bar { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start; justify-content: space-between; margin-block-end: 20px; }
@@ -1147,7 +1155,7 @@ button.cal-day:hover { border-color: var(--accent); }
     border-block-start: 1px solid var(--border);
     background: var(--surface);
   }
-  .brand { display: none; }
+  .brand, #btn-menu { display: none; }
   .tabs { grid-template-columns: repeat(5, 1fr); gap: 0; }
   .tab {
     flex-direction: column;
