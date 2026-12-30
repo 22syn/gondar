@@ -137,6 +137,7 @@ const parent = process.ppid;
 setInterval(() => { if (process.ppid !== parent) process.exit(); }, 300);
 const s = require("node:net").createServer((c) => c.end()).listen(0, "127.0.0.1", () => console.log(s.address().port));
 ' >"$WORK/listener" &
+OUTSIDE_PID=$!
 for _ in $(seq 1 50); do
   [ -s "$WORK/listener" ] && break
   sleep 0.1
@@ -157,7 +158,12 @@ PROFILE="(version 1)
 (allow file-read-data (literal \"$NODE_REAL\") (subpath \"${NODE_REAL%/bin/*}/lib/node_modules/npm\"))
 (allow file-read-data file-write* (subpath \"$WORK\"))
 (allow file-write* (subpath \"/dev\"))
-(deny mach-lookup (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd.xpc\") (global-name \"com.apple.pasteboard.1\"))"
+(deny mach-lookup (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd.xpc\") (global-name \"com.apple.pasteboard.1\"))
+(deny signal)
+(allow signal (target same-sandbox))
+(deny lsopen)
+(deny appleevent-send)
+(deny process-exec (literal \"/bin/launchctl\"))"
 
 # Started from the temp folder: the caller's folder is unreadable inside.
 if [ "$OS" = Darwin ]; then
@@ -179,7 +185,7 @@ fi
 (cd "$WORK/app" && "${BOX[@]}" env -i \
   PATH="$(dirname "$NODE"):$(dirname "$NODE_REAL"):/usr/bin:/bin" HOME="$WORK/home" TMPDIR="$WORK/tmp" TZ=UTC LANG=en_US.UTF-8 \
   EVIDENCE="$WORK/evidence" NO_COLOR=1 CI=true \
-  OUTSIDE_PORT="$OUTSIDE_PORT" OUTSIDE_FILE="$EVIDENCE/write-probe" DUMMY="$DUMMY" DUMMY_LINK="$WORK/tmp/dummy-link" \
+  OUTSIDE_PORT="$OUTSIDE_PORT" OUTSIDE_PID="$OUTSIDE_PID" OUTSIDE_FILE="$EVIDENCE/write-probe" DUMMY="$DUMMY" DUMMY_LINK="$WORK/tmp/dummy-link" \
   HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 NO_PROXY=localhost,127.0.0.1 \
   /bin/bash "$WORK/app/.claude/skills/verify/inner.sh") 2>&1 </dev/null | tee "$EVIDENCE/run.log"
 code=${PIPESTATUS[0]}
