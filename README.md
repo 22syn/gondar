@@ -19,11 +19,11 @@ Scheduled GitHub workflows always run from `main`. The Lean workflow checks out 
 
 The repository is public, so anyone can download a run's artifacts and read its log. The workflows therefore encrypt every artifact with `scripts/artifact-crypt.mjs` and write detailed output to a file inside it (`run-log.txt`, `tv-sync.txt`), not to the log. Without the `ARTIFACT_KEY` secret a run uploads nothing and fails.
 
-Read a run's files:
+Read a run's files. The key is stored in the Infisical project of `alpha-engine`, so run this from a checkout of that repository (it has its own copy of the script):
 
 ```bash
-gh run download <run-id> --dir run-files
-infisical run -- node scripts/artifact-crypt.mjs decrypt run-files
+gh run download <run-id> --repo 22syn/gondar --dir ~/Downloads/run-files
+infisical run --env=prod -- node scripts/artifact-crypt.mjs decrypt ~/Downloads/run-files
 ```
 
 - `ARTIFACT_KEY` is 64 hex characters, the same value in the GitHub secrets of this repository and wherever the files are read (also `alpha-engine`, which holds a copy of the script).
