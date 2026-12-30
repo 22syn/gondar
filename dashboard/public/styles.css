@@ -1,1165 +1,423 @@
 /* ═══════════════════════════════════════════════
    GONDAR — XSHEVA design system
-   Tokens mirror `colors_and_type.css` from the Xsheva
-   Design System project. One accent (#FF6B35) on deep
-   space navy; no secondary palette.
+   One accent (#FF6B35) on deep space navy, no secondary palette.
+   Green and red encode direction only; yellow (#ffd166) marks a warning
+   zone and the breakout level on the charts.
+   Text is IBM Plex Sans Hebrew (Space Grotesk has no Hebrew letters);
+   Space Grotesk stays for the GONDAR wordmark.
 ═══════════════════════════════════════════════ */
 :root {
-  /* ---------- XSHEVA brand ---------- */
-  --xsh-primary:      #FF6B35;
-  --xsh-primary-dark: #E55A00;
+  color-scheme: dark;
+  --xsh-primary:      #ff6b35;
   --xsh-primary-10:   rgba(255, 107, 53, 0.10);
-  --xsh-primary-20:   rgba(255, 107, 53, 0.20);
-  --xsh-primary-25:   rgba(255, 107, 53, 0.25);
+  --xsh-border-strong: #4a5568;
+  --xsh-success:      #4ade80;
 
-  --xsh-bg:            #101622;
-  --xsh-bg-elev:       #1c1f27;
-  --xsh-bg-header:     #111318;
-  --xsh-bg-banner:     #151923;
-  --xsh-border:        #282e39;
-  --xsh-border-strong: #3b4354;
-
-  --xsh-fg:   #ffffff;
-  --xsh-fg-2: #cbd5e1;
-  --xsh-fg-3: #9da6b9;
-  --xsh-fg-4: #64748b;
-
-  --xsh-success: #4ade80;
-  --xsh-error:   #f87171;
-
-  --xsh-font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --xsh-track-tight:  -0.02em;
-  --xsh-track-wider:  0.1em;
-
-  --xsh-ease:     cubic-bezier(0.4, 0, 0.2, 1);
-  --xsh-dur-fast: 150ms;
-  --xsh-dur:      300ms;
-
-  --xsh-shadow-cta:  0 10px 25px -5px rgba(255, 107, 53, 0.25);
-  --xsh-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
-
-  /* ---------- Dashboard aliases ----------
-     The dashboard's own semantic names, remapped onto the brand
-     tokens above. Green/red survive as *data encoding* (up/down,
-     pass/fail) via the system's own semantic tokens — everything
-     that was decorative (blue accent, amber, gold) collapses onto
-     the single orange accent. */
-  --bg:       var(--xsh-bg);
-  --surface:  var(--xsh-bg-elev);
-  --surface2: var(--xsh-bg-banner);
-  --border:   var(--xsh-border);
-  --text:     var(--xsh-fg);
-  --muted:    var(--xsh-fg-3);
+  --bg:       #101622;
+  --surface:  #1c1f27;
+  --surface2: #151923;
+  --hover:    #252a35;
+  --border:   #282e39;
+  --text:     #ffffff;
+  --muted:    #a9b2c4;
   --up:       var(--xsh-success);
-  --down:     var(--xsh-error);
+  --down:     #f87171;
+  --warn:     #ffd166;
   --accent:   var(--xsh-primary);
   --amber:    var(--xsh-primary);
-  --gold:     var(--xsh-primary);
+  --on-accent: #101622;
 
-  /* Score bands. The score is *sequential* data, so it gets a single-hue
-     accent ramp rather than four hues. The old red/amber/green scale had two
-     adjacent bands land ~10 RGB apart once composited on this background —
-     unreadable. Green and red stay where they encode direction (returns). */
-  --score-b1: rgba(255, 107, 53, 0.05);  /* < 55  */
-  --score-b2: rgba(255, 107, 53, 0.14);  /* 55-70 */
-  --score-b3: rgba(255, 107, 53, 0.26);  /* 70-85 */
-  --score-b4: rgba(255, 107, 53, 0.40);  /* 85+   */
+  --sans: 'IBM Plex Sans Hebrew', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: var(--sans); /* figures line up through tabular-nums */
 
-  /* Space Grotesk everywhere — no serif, no mono (tabular figures
-     carry the numeric alignment the mono stack used to provide). */
-  --mono: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --sans: var(--xsh-font-display);
-
-  /* XSHEVA radii: deliberately small and technical */
-  --radius-xs: 2px;   /* buttons, inputs */
-  --radius-sm: 4px;   /* chips */
-  --radius:    8px;   /* cards */
-  --radius-lg: 12px;  /* large panels */
-
-  /* Type scale (2026-08-03 a11y pass).
-     The dashboard previously used 11 arbitrary sizes between 0.58rem and
-     0.78rem, which rendered secondary text at 9.5-11px — below the 12px
-     readability floor. Collapsed to two tokens with 12px as the hard minimum;
-     `xs` is the smallest type allowed anywhere on the page. */
-  --fs-xs:   0.8rem;    /* 12px — labels, chips, table headers, captions */
-  --fs-sm:   0.867rem;  /* 13px — table cells, secondary prose */
-
-  --panel-w: 340px;
+  --radius:    3px;
+  --radius-sm: 3px;
+  --fs-xs: 0.867rem; /* 13px, the smallest text on the page */
+  --fs-sm: 0.933rem; /* 14px */
+  --bar-h: 64px;     /* phone menu */
+  --xsh-dur:  150ms;
+  --xsh-ease: ease-out;
 }
 
-/* Tabular figures on every numeric surface — the dashboard used a
-   mono stack for column alignment; Space Grotesk gets there with
-   font-feature-settings instead. */
-.header-meta,
-.date-picker-btn,
-table,
-.num-up, .num-down,
-.stat-card-value,
-.sc-v {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
-}
-
-/* ═══════════════════════════════════════════════
-   RESET / BASE
-═══════════════════════════════════════════════ */
+/* ─── Base ────────────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-html {
-  font-size: 15px;
-  -webkit-text-size-adjust: 100%;
-}
-
+[hidden] { display: none !important; }
+html { font-size: 15px; -webkit-text-size-adjust: 100%; }
 body {
-  direction: rtl;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--sans);
-  min-height: 100dvh;
-  line-height: 1.5;
+  font: 400 1rem/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
 }
+h1 { font-size: 2.13rem; line-height: 1.2; font-weight: 600; text-wrap: balance; }
+h2 { font-size: 1.47rem; line-height: 1.3; font-weight: 600; }
+h3 { font-size: 1.13rem; font-weight: 600; }
+b, strong { font-weight: 600; }
+ul { list-style: none; }
+a { color: var(--accent); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+small { font-size: var(--fs-xs); color: var(--muted); }
+bdi { white-space: nowrap; }
+canvas { display: block; max-width: 100%; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius); }
 
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
-button { font-family: inherit; }
+.num-up { color: var(--up); }
+.num-down { color: var(--down); }
+.is-muted { color: var(--muted); }
+.is-strong { color: var(--text); }
+.hint { color: var(--muted); max-width: 75ch; }
+.count { font-size: 1rem; font-weight: 400; color: var(--muted); }
 
-/* ═══════════════════════════════════════════════
-   HEADER
-═══════════════════════════════════════════════ */
-.site-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 20px;
-  /* The system's one durable use of blur: translucent header over content. */
-  background: rgba(17, 19, 24, 0.90);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  z-index: 200;
-  flex-wrap: wrap;
-}
-
-.header-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* XSHEVA logo — X7 mark + SHEVA. Letters inherit the text colour; the 7 stays brand orange. */
-.brand-logo {
-  height: 13px;
-  width: auto;
-  display: block;
-  color: var(--text);
-}
-
-/* Wordmark is always all-caps, heavy, tight-tracked. */
-.brand-name {
-  font-family: var(--xsh-font-display);
-  font-size: 1.1rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: var(--xsh-track-tight);
-  color: var(--text);
-}
-
-/* Endorsement line — the product is Gondar, the house is XSHEVA. */
-.brand-by {
-  display: flex;
-  align-items: center;
-  font-family: var(--xsh-font-display);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: var(--xsh-track-wider);
-  color: var(--xsh-fg-4);
-  padding-inline-end: 8px;
-  margin-inline-end: 2px;
-  border-inline-end: 1px solid var(--border);
-}
-
-/* ═══════════════════════════════════════════════
-   MATERIAL SYMBOLS
-   The system's only icon set. Outlined weight, never filled.
-   Sized in em so an icon always tracks its parent's type.
-═══════════════════════════════════════════════ */
+/* Material Symbols: the only icon set. Sized in em so an icon tracks its text. */
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined', sans-serif;
-  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
   font-size: 1.15em;
   line-height: 1;
   vertical-align: -0.18em;
   flex-shrink: 0;
-  /* icons sit next to text far more often than not */
   margin-inline-end: 0.3em;
-  -webkit-font-feature-settings: 'liga';
   font-feature-settings: 'liga';
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
+/* Google's stylesheet sets ltr on icons, which would put the gap on the far side. */
+html .material-symbols-outlined { direction: inherit; }
+.rs-flame { font-size: 0.95em; color: var(--accent); margin-inline: 0.15em 0; }
 
-/* Icon-only controls carry no trailing gap. */
-.btn-close .material-symbols-outlined,
-.btn-expand .material-symbols-outlined,
-.date-nav-btn .material-symbols-outlined,
-.cal-nav .material-symbols-outlined,
-.delta-new .material-symbols-outlined {
-  margin-inline-end: 0;
+.btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--xsh-border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 500;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Icon-only buttons */
+.btn-close, .btn-icon, .search-box button, .sort-box button, .date-group > button, .cal-header button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  font-size: 1.2rem;
+}
+.btn-close:hover, .btn-icon:hover, .search-box button:hover, .sort-box button:hover,
+.date-group > button:not(:disabled):hover, .cal-header button:hover { color: var(--accent); }
+.btn-close .material-symbols-outlined, .btn-icon .material-symbols-outlined, .search-box button .material-symbols-outlined,
+.cal-header .material-symbols-outlined, #btn-prev-day .material-symbols-outlined, #btn-next-day .material-symbols-outlined {
+  margin: 0;
 }
 
-/* RS ≥ 90 marker — accent, never larger than the number it follows. */
-.rs-flame {
-  font-size: 0.95em;
-  color: var(--xsh-primary);
-  margin-inline-end: 0;
-  margin-inline-start: 0.15em;
+/* ─── Shell ───────────────────────────────────────────────────────────────── */
+.shell { display: flex; min-height: 100vh; }
+.side {
+  position: sticky;
+  top: 0;
+  flex: none;
+  width: 208px;
+  height: 100vh;
+  padding: 28px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  border-inline-end: 1px solid var(--border);
 }
-
-.header-meta {
-  font-family: var(--mono);
-  font-size: var(--fs-sm);
-  color: var(--muted);
-}
-
-.header-stale { display: block; color: var(--gold); font-weight: 600; }
-
-/* ═══════════════════════════════════════════════
-   DATE PICKER GROUP
-═══════════════════════════════════════════════ */
-.date-picker-group {
+.brand { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding-inline: 12px; direction: ltr; }
+.brand-logo { height: 15px; width: auto; }
+.brand-name { font: 700 1rem/1 'Space Grotesk', var(--sans); letter-spacing: -0.02em; }
+.tabs { display: grid; gap: 2px; }
+.tab {
   display: flex;
   align-items: center;
-  gap: 4px;
-  position: relative;
-}
-
-.date-picker-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
   border-radius: var(--radius);
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.15s, background 0.15s;
-  min-height: 36px;
-}
-
-.date-picker-btn:hover,
-.date-picker-btn[aria-expanded="true"] {
-  border-color: var(--accent);
-  background: rgba(255, 107, 53, 0.08);
-}
-
-.date-picker-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.date-picker-caret {
-  font-size: var(--fs-xs);
+  background: none;
   color: var(--muted);
-  transition: transform 0.15s;
+  font-weight: 500;
+  text-align: start;
 }
+.tab .material-symbols-outlined { font-size: 1.4rem; }
+.tab:hover { background: var(--hover); }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
 
-.date-picker-btn[aria-expanded="true"] .date-picker-caret {
-  transform: rotate(180deg);
-}
+main { flex: 1; min-width: 0; padding: 28px clamp(16px, 3vw, 40px) 48px; }
+main > * { max-width: 1180px; margin-inline: auto; }
+.page-bar { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start; justify-content: space-between; margin-block-end: 20px; }
+.page-head { flex: 1 1 300px; min-width: 0; }
+.page-head p { color: var(--muted); margin-block-start: 4px; max-width: 75ch; }
+.header-stale { display: block; color: var(--warn); font-weight: 600; }
 
-.date-nav-btn {
-  display: inline-flex;
+/* ─── Day and calendar ────────────────────────────────────────────────────── */
+.date-group {
+  position: relative;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 36px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  font-size: 1rem;
-  cursor: pointer;
-  transition: border-color 0.12s, color 0.12s;
+  border: 1px solid var(--xsh-border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
-
-.date-nav-btn:hover {
-  border-color: var(--accent);
-  color: var(--text);
-}
-
-.date-nav-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.date-nav-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* ═══════════════════════════════════════════════
-   CALENDAR POPOVER
-═══════════════════════════════════════════════ */
+.date-group > button:disabled { opacity: 0.3; cursor: default; }
+#btn-date-picker { flex: 1; font-size: 1rem; font-weight: 500; padding-inline: 4px; }
 .cal-popover {
   position: absolute;
   top: calc(100% + 6px);
-  /* RTL: align to right side of the date-picker group */
   inset-inline-end: 0;
-  width: 280px;
+  z-index: 20;
+  width: 332px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 12px 12px;
+  border: 1px solid var(--xsh-border-strong);
+  border-radius: var(--radius);
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
-  z-index: 500;
-  padding: 14px;
-  /* Anchored relative to the date-picker-group */
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
-
-.date-picker-group { position: relative; }
-
-.cal-popover[hidden] { display: none; }
-
-.cal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.cal-month-label {
-  font-family: var(--mono);
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.cal-nav {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: border-color 0.12s, color 0.12s;
-}
-
-.cal-nav:hover { border-color: var(--accent); color: var(--text); }
-.cal-nav:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.cal-weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  margin-bottom: 4px;
-}
-
-.cal-wd {
-  text-align: center;
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--muted);
-  padding: 3px 0;
-  letter-spacing: 0.03em;
-}
-
-.cal-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
-}
-
+.cal-header { display: flex; align-items: center; justify-content: space-between; }
+.cal-weekdays, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.cal-weekdays { color: var(--muted); font-size: var(--fs-xs); margin-block-end: 4px; }
 .cal-day {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 34px;
-  border-radius: var(--radius-sm);
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--muted);
-  cursor: default;
-  transition: background 0.1s, color 0.1s;
-  padding: 2px 1px;
-  line-height: 1.2;
-  gap: 1px;
-}
-
-/* Days with data */
-.cal-day[data-has-data="true"] {
-  color: var(--text);
-  cursor: pointer;
-  background: var(--surface2);
-}
-
-.cal-day[data-has-data="true"]:hover {
-  background: rgba(255, 107, 53, 0.15);
-  color: var(--accent);
-}
-
-.cal-day[data-has-data="true"]:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-/* Selected day */
-.cal-day[data-selected="true"] {
-  background: rgba(255, 107, 53, 0.25);
-  color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-/* Empty grid cells (padding before month starts) */
-.cal-day--empty {
-  pointer-events: none;
-}
-
-/* Small count label under the day number */
-.cal-day-count {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  font-weight: 400;
-  line-height: 1;
-}
-
-.cal-day[data-has-data="true"] .cal-day-count {
-  color: var(--muted);
-}
-
-/* Accent dot when score70 > 0 — presence marker, not a direction. */
-.cal-day-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--xsh-primary);
-  position: absolute;
-  bottom: 3px;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-/* ═══════════════════════════════════════════════
-   MAIN LAYOUT
-═══════════════════════════════════════════════ */
-main {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 16px 20px 80px;
-}
-
-/* ═══════════════════════════════════════════════
-   SUMMARY SECTION (cards + chart side by side)
-═══════════════════════════════════════════════ */
-.summary-section {
   display: grid;
-  grid-template-columns: 1fr 280px;
-  gap: 14px;
-  margin-bottom: 16px;
-  align-items: start;
-}
-
-.summary-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
-  gap: 8px;
-}
-
-.stat-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.stat-card-val {
-  font-family: var(--mono);
-  font-size: 1.5rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  color: var(--text);
-}
-
-.stat-card-lbl {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-/* Both are "this is the number to look at first" — green here encoded nothing
-   directional, so it collapses onto the single accent like the rest. */
-.stat-card--highlight .stat-card-val,
-.stat-card--accent .stat-card-val { color: var(--xsh-primary); }
-
-/* chart */
-.chart-wrap {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-}
-
-.chart-title {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  margin-bottom: 8px;
-  font-family: var(--mono);
-}
-
-.chart-subtitle {
-  font-weight: 400;
-  opacity: 0.75;
-}
-
-.chart-title-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.chart-title-row .chart-title { margin-bottom: 8px; flex: 1; }
-
-.btn-expand {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 0.85rem;
-  line-height: 1;
-  transition: border-color 0.12s, color 0.12s;
-}
-
-.btn-expand:hover { border-color: rgba(255, 107, 53, 0.6); color: var(--text); }
-
-/* ═══════════════════════════════════════════════
-   CHART MODAL (expanded view)
-═══════════════════════════════════════════════ */
-.chart-modal-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  z-index: 399;
-}
-
-.chart-modal-overlay:not([hidden]) { display: block; }
-
-.chart-modal {
-  display: none;
-  position: fixed;
-  inset: 4% 4%;
-  z-index: 400;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-}
-
-.chart-modal:not([hidden]) { display: flex; }
-
-.chart-modal-inner {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  padding: 16px 18px;
-}
-
-.chart-modal-box {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-}
-
-@media (max-width: 640px) {
-  .chart-modal { inset: 2%; }
-}
-
-/* ═══════════════════════════════════════════════
-   CONTROLS
-═══════════════════════════════════════════════ */
-.controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.ctrl-input,
-.ctrl-select {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  padding: 7px 10px;
-  font-family: var(--sans);
-  font-size: 0.85rem;
-  outline: none;
-  transition: border-color 0.15s;
-  min-height: 36px;
-}
-
-.ctrl-input { min-width: 160px; }
-.ctrl-select { min-width: 130px; }
-
-.ctrl-input:focus,
-.ctrl-select:focus { border-color: var(--accent); }
-
-.ctrl-select option { background: var(--surface2); }
-
-.ctrl-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  font-size: 0.85rem;
-  color: var(--muted);
-  min-height: 36px;
-  user-select: none;
-}
-
-.ctrl-checkbox input { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
-.ctrl-checkbox:hover { color: var(--text); }
-
-.ctrl-count {
-  font-family: var(--mono);
-  font-size: var(--fs-sm);
-  color: var(--muted);
-  margin-inline-start: auto;
-}
-
-/* ═══════════════════════════════════════════════
-   TABLE (desktop)
-═══════════════════════════════════════════════ */
-.table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  -webkit-overflow-scrolling: touch;
-}
-
-#grid {
-  border-collapse: collapse;
-  width: 100%;
-  font-size: 0.82rem;
-  min-width: 860px;
-}
-
-#grid thead th {
-  background: var(--surface2);
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 9px 10px;
-  text-align: center;
-  cursor: pointer;
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-  user-select: none;
-  transition: color 0.12s;
-}
-
-#grid thead th:hover { color: var(--text); }
-#grid thead th[aria-sort] { color: var(--accent); }
-
-#grid tbody tr {
-  border-bottom: 1px solid var(--border);
-  cursor: pointer;
-  transition: background 0.1s;
-}
-
-#grid tbody tr:last-child { border-bottom: none; }
-
-#grid tbody tr:hover { background: var(--surface2); }
-
-/* confluence accent — blue left border */
-#grid tbody tr[data-conf="true"] {
-  border-inline-start: 3px solid var(--accent);
-}
-
-/* graduation accent — gold left border, overrides confluence */
-#grid tbody tr[data-grad="true"] {
-  border-inline-start: 3px solid var(--gold);
-}
-
-#grid tbody td {
-  padding: 7px 10px;
-  text-align: center;
-  vertical-align: middle;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-
-/* non-number columns */
-td.col-ticker {
-  font-weight: 700;
-  font-size: 0.88rem;
-  color: var(--text);
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
-td.col-region,
-td.col-sector {
-  font-family: var(--sans);
-  font-size: 0.80rem;
-  color: var(--muted);
-}
-
-/* Second line under the sector, in both the signals and bases tables. */
-.sub-sector { display: block; font-size: 0.70rem; opacity: 0.75; }
-
-td.col-signals { text-align: start; white-space: nowrap; }
-
-/* ═══════════════════════════════════════════════
-   SIGNAL BADGES
-═══════════════════════════════════════════════ */
-.badges {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 7px;
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
+  align-content: center;
+  min-height: 44px;
   border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  line-height: 1.2;
+  color: var(--xsh-border-strong);
 }
+button.cal-day { color: var(--text); background: var(--hover); }
+button.cal-day:hover { border-color: var(--accent); }
+.cal-day[data-selected="true"] { background: var(--accent); color: var(--on-accent); }
+.cal-day-count { font-size: var(--fs-xs); color: var(--muted); }
+.cal-day[data-selected="true"] .cal-day-count { color: inherit; }
 
-/* primary badge = slightly larger */
-.badge--primary {
-  font-size: var(--fs-xs);
-  padding: 3px 9px;
-}
-
-/* By backtested signal quality, not category — tiers from
-   docs/plans/dashboard-color-semantics-audit.md (2026-08-03), rendered in the
-   XSHEVA palette. The icon carries the signal's category, the colour carries
-   how much it has actually been worth.
-
-   This is the one place the single-accent rule is deliberately relaxed: a
-   dense table needs a quality ramp, and flattening four tiers to one hue
-   destroys the information the table exists to convey. */
-.badge--strong {
-  background: rgba(74, 222, 128, 0.16);
-  color: var(--xsh-success);
-  border-color: rgba(74, 222, 128, 0.35);
-}
-
-.badge--moderate {
-  background: rgba(255, 107, 53, 0.14);
-  color: var(--xsh-primary);
-  border-color: rgba(255, 107, 53, 0.32);
-}
-
-/* Neutral outline, not red: breakout is below baseline, not harmful, and it
-   appears often enough that a red badge would shout on every other row.
-   Text sits a step brighter than `low` so the two neutral tiers stay
-   distinguishable — they'd otherwise resolve to the same slate. */
-.badge--weak {
-  background: transparent;
-  color: var(--xsh-fg-2);
-  border-color: var(--xsh-border-strong);
-}
-
-/* Faintest — the silent watchlist, hidden by default. */
-.badge--low {
-  background: rgba(157, 166, 185, 0.10);
-  color: var(--muted);
-  border-color: rgba(157, 166, 185, 0.20);
-}
-
-/* confluence counter */
-.conf-tag {
-  display: inline-flex;
+/* ─── Market strip, chips, tools ──────────────────────────────────────────── */
+.market-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
   align-items: center;
-  justify-content: center;
-  background: rgba(255, 107, 53, 0.22);
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  padding: 1px 5px;
-  margin-inline-start: 2px;
-  vertical-align: middle;
-  cursor: help;
-}
-
-/* Graduation badge — the quality cohort. Solid accent on white text is the
-   system's "filled tile" state; nothing else in the table gets it. */
-.badge--grad {
-  background: var(--xsh-primary);
-  color: #ffffff;
-  border-color: var(--xsh-primary);
-  font-size: var(--fs-xs);
-  padding: 3px 9px;
-}
-
-/* streak chip — muted, compact */
-.streak-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 1px 5px;
-  background: rgba(157, 166, 185, 0.12);
-  border: 1px solid rgba(157, 166, 185, 0.20);
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  vertical-align: middle;
-  margin-inline-start: 3px;
-  white-space: nowrap;
-}
-
-/* score delta */
-.delta-up  { color: var(--up);   font-family: var(--mono); font-size: var(--fs-xs); margin-inline-start: 4px; }
-.delta-down { color: var(--down); font-family: var(--mono); font-size: var(--fs-xs); margin-inline-start: 4px; }
-.delta-new { color: var(--muted); font-family: var(--mono); font-size: var(--fs-xs); margin-inline-start: 4px; letter-spacing: -0.02em; }
-
-/* ═══════════════════════════════════════════════
-   SCORE CELL (inline style sets --sc-bg via JS attr)
-═══════════════════════════════════════════════ */
-td.col-score {
-  font-weight: 700;
-  border-radius: 0;
-  white-space: nowrap;
-}
-
-/* ═══════════════════════════════════════════════
-   UP / DOWN COLORS
-═══════════════════════════════════════════════ */
-.num-up   { color: var(--up); }
-.num-down { color: var(--down); }
-.num-neu  { color: var(--muted); }
-
-/* ═══════════════════════════════════════════════
-   CARD LIST (mobile view — hidden on desktop)
-═══════════════════════════════════════════════ */
-.card-list {
-  display: none;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.signal-card {
-  background: var(--surface);
+  width: 100%;
+  padding: 12px 16px;
+  margin-block-end: 20px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 12px 14px;
-  cursor: pointer;
-  transition: border-color 0.15s;
-  position: relative;
-}
-
-.signal-card:hover,
-.signal-card:focus-visible {
-  border-color: var(--accent);
-  outline: none;
-}
-
-.signal-card[data-conf="true"] {
-  border-inline-start: 3px solid var(--accent);
-}
-
-/* graduation wins over confluence on card too */
-.signal-card[data-grad="true"] {
-  border-inline-start: 3px solid var(--gold);
-}
-
-.sc-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  gap: 8px;
-}
-
-.sc-ticker {
-  font-family: var(--mono);
-  font-weight: 700;
-  font-size: 1rem;
-  color: var(--text);
-}
-
-.sc-score-badge {
-  font-family: var(--mono);
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  padding: 3px 9px;
-  border-radius: var(--radius-sm);
-  white-space: nowrap;
-}
-
-.sc-badges { margin-bottom: 8px; }
-
-.sc-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px 8px;
-  font-size: var(--fs-xs);
-}
-
-.sc-kv {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.sc-k { color: var(--muted); font-size: var(--fs-xs); }
-.sc-v { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-
-/* ═══════════════════════════════════════════════
-   STATE MESSAGES (loading / empty)
-═══════════════════════════════════════════════ */
-.state-msg {
-  padding: 48px 0;
-  text-align: center;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-/* ═══════════════════════════════════════════════
-   SHOW-MORE (near tier reveal)
-═══════════════════════════════════════════════ */
-.show-more-wrap {
-  display: flex;
-  justify-content: center;
-  padding: 14px 0 4px;
-}
-
-.btn-show-more {
   background: var(--surface);
-  color: var(--muted);
-  border: 1px dashed var(--border);
-  padding: 10px 22px;
-  font-size: 0.85rem;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
+  text-align: start;
 }
+.market-strip:hover { border-color: var(--accent); }
+.more-link { margin-inline-start: auto; color: var(--accent); font-weight: 500; }
+.dots { display: flex; gap: 5px; }
+.dots span { width: 9px; height: 9px; border-radius: 50%; background: var(--xsh-border-strong); }
+.dots .is-on { background: var(--warn); }
+.mc-status--watch, .mc-status--hot { color: var(--warn); }
+.mc-status--unscored { color: var(--muted); }
 
-.btn-show-more:hover {
-  border-color: var(--accent);
-  color: var(--text);
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 12px; }
+.chip {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--xsh-border-strong);
+  border-radius: 20px;
+  background: var(--surface);
+  font-size: var(--fs-sm);
 }
+.chip b { margin-inline-start: 6px; }
+.chip:hover { border-color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip:focus-visible { border-radius: 20px; }
 
-.btn-show-more:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-block-end: 12px; }
+.tools label { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+.tools input[type="checkbox"] { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
+.tools select, .search-box, .sort-box {
+  min-height: 44px;
+  border: 1px solid var(--xsh-border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
+.tools select { padding: 0 12px; }
+.tools option { background: var(--surface); }
+.search-box, .sort-box { display: flex; }
+.search-box { flex: 0 1 300px; min-width: 0; }
+.search-box input { flex: 1; width: 0; padding: 0 12px; border: 0; background: none; font-size: 16px; }
+.search-box input::placeholder { color: var(--muted); }
+.sort-box select { flex: 1; min-width: 0; border: 0; background: none; }
+.search-box button, .sort-box button { border-inline-start: 1px solid var(--border); }
+.row-count { margin-inline-start: auto; color: var(--muted); font-size: var(--fs-xs); }
 
-/* ═══════════════════════════════════════════════
-   DEEP-DIVE PANEL
-═══════════════════════════════════════════════ */
+/* ─── Signals table ───────────────────────────────────────────────────────── */
+.table-wrap { overflow-x: auto; border-block: 1px solid var(--border); background: var(--surface); }
+.table-wrap table, .list-table { width: 100%; border-collapse: collapse; }
+.table-wrap th, .list-table th {
+  padding: 8px 10px;
+  text-align: start;
+  vertical-align: bottom;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  border-block-end: 1px solid var(--xsh-border-strong);
+}
+#grid-head button { min-height: 36px; border: 0; background: none; font-weight: 500; line-height: 1.25; text-align: start; }
+#grid-head button small { display: block; }
+#grid-head button:hover { color: var(--accent); }
+#grid-head [aria-sort$="ending"] button { color: var(--accent); font-weight: 600; }
+.table-wrap td, .list-table td { padding: 10px; border-block-end: 1px solid var(--border); vertical-align: middle; }
+.table-wrap tr:last-child td, .list-table tr:last-child td { border-block-end: 0; }
+#grid-body tr[data-i] { cursor: pointer; }
+#grid-body tr[data-i]:hover { background: var(--hover); }
+#grid-body tr:focus-visible, .bs-row:focus-visible { outline-offset: -2px; }
+#grid-body td > small { display: block; }
+.col-rs, .col-day_pct, .col-score, .col-price { white-space: nowrap; }
+.tk { font-size: 1.07rem; font-weight: 600; }
+.new-tag { margin-inline-start: 8px; color: var(--accent); font-size: var(--fs-xs); font-weight: 600; }
+.delta { font-size: var(--fs-xs); white-space: nowrap; }
+.near-divider td, p.near-divider { padding: 8px 10px; background: var(--surface2); color: var(--muted); font-size: var(--fs-xs); }
+
+/* Signal name with its measured-quality dot (see SIGNAL_META). */
+.badges { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.badge { display: inline-flex; align-items: center; gap: 7px; }
+.badge::before { content: ''; flex: none; width: 8px; height: 8px; border: 1.5px solid; border-radius: 50%; }
+.badge--strong::before { color: var(--up); background: currentColor; }
+.badge--moderate::before { color: var(--accent); background: currentColor; }
+.badge--weak::before { color: var(--muted); }
+.badge--low::before { color: var(--xsh-border-strong); background: currentColor; }
+
+/* Distance from the yearly high. Percentages are measured from the inline end: the high. */
+.col-ath_pct { width: 22%; min-width: 190px; }
+.col-ticker, .col-signals { min-width: 160px; }
+.rail-cell { display: grid; grid-template-columns: 54px minmax(90px, 1fr); gap: 10px; align-items: center; }
+.rail { position: relative; display: block; height: 20px; }
+.rail::before { content: ''; position: absolute; inset-inline: 0; top: 9px; height: 2px; background: var(--xsh-border-strong); }
+.rail::after { content: ''; position: absolute; inset-inline-end: 0; top: 3px; width: 2px; height: 14px; background: var(--muted); }
+.rail i { position: absolute; top: 4px; width: 12px; height: 12px; margin-inline-end: -6px; border-radius: 50%; background: var(--accent); z-index: 1; }
+.rail u { position: absolute; top: 9px; height: 2px; inset-inline-end: 0; background: var(--accent); opacity: 0.45; }
+.rail-scale { display: flex; justify-content: space-between; padding-inline-start: 64px; color: var(--muted); font-weight: 400; }
+
+/* ─── Phone cards (same rows) ─────────────────────────────────────────────── */
+.card-list { display: none; background: var(--surface); border-block-start: 1px solid var(--border); }
+.signal-card {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-block-end: 1px solid var(--border);
+  background: none;
+  text-align: start;
+}
+.signal-card:focus-visible { outline-offset: -2px; }
+.sc-line { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; justify-content: space-between; }
+.sc-rail { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; }
+
+.show-more-wrap { padding-block: 16px; text-align: center; }
+.state-msg { padding: 40px 16px; text-align: center; color: var(--muted); }
+
+/* ─── Side panel ──────────────────────────────────────────────────────────── */
+.deepdive-overlay, .chart-modal-overlay, .bs-modal-overlay { position: fixed; inset: 0; z-index: 30; background: rgba(8, 11, 18, 0.7); }
 .deepdive {
   position: fixed;
   inset-block: 0;
   inset-inline-end: 0;
-  /* 340px fits the row deep-dive's 2-column KV grid. The ticker-history view
-     puts a 6-column table in the same panel, so it may grow to 460px where
-     the viewport allows — below that it stays at --panel-w and the table
-     scrolls inside .th-table-wrap. */
-  width: min(var(--panel-w), 100vw);
-  background: var(--surface);
-  border-inline-start: 1px solid var(--border);
-  z-index: 300;
+  z-index: 31;
+  width: min(620px, 100%);
   overflow-y: auto;
-  transform: translateX(-100%);      /* LTR fallback, overridden below */
-  transition: transform 0.22s ease;
+  background: var(--surface);
+  animation: slide 0.18s ease-out;
 }
+@keyframes slide { from { transform: translateX(-32px); opacity: 0; } }
+.deepdive-inner { padding: 20px 24px 40px; }
+.deepdive h3 { margin-block: 24px 8px; }
+.dd-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.dd-sub { color: var(--muted); font-size: var(--fs-xs); margin-block-end: 8px; }
+.dd-price { font-size: 2.13rem; font-weight: 600; line-height: 1.2; }
+.dd-price span { font-size: 1.13rem; }
+.dd-why { margin-block: 12px 16px; max-width: 62ch; }
+.dd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 24px; margin-block: 8px 24px; }
+.dd-kv { display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 0 12px; padding-block: 10px; border-block-end: 1px solid var(--border); }
+.dd-k { font-weight: 500; }
+.dd-v { font-weight: 600; text-align: end; }
+.dd-note { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--muted); }
+.dd-parts { display: grid; gap: 8px; margin-block: 8px 24px; }
+.dd-parts li { display: grid; grid-template-columns: minmax(110px, 170px) 1fr 40px; gap: 10px; align-items: center; }
+.dd-parts i { height: 10px; border-radius: 2px; background: var(--accent); }
+.dd-parts .is-minus { background: var(--down); }
+.dd-parts bdi { text-align: left; font-weight: 600; }
+.dd-actions { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.dd-history-btn { min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.dd-tv-link { display: inline-flex; align-items: center; min-height: 44px; }
 
-/* RTL: panel slides in from left (visual right) */
-[dir="rtl"] .deepdive {
-  transform: translateX(100%);
-}
+/* ─── Candle charts ───────────────────────────────────────────────────────── */
+.dd-chart { margin-block-end: 16px; }
+.dd-chart-canvas { width: 100%; height: 300px; touch-action: pan-y; }
+.dd-chart--empty { padding: 32px 16px; text-align: center; color: var(--muted); border: 1px solid var(--border); border-radius: var(--radius); }
+.chart-readout { min-height: 22px; margin-block-start: 6px; font-size: var(--fs-xs); }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--muted); font-size: var(--fs-xs); }
+.chart-legend i { display: inline-block; width: 16px; height: 2px; margin-inline-end: 6px; vertical-align: 4px; }
 
-.deepdive:not([hidden]) {
-  transform: translateX(0);
-}
-
-.deepdive-inner {
-  padding: 20px 18px;
-}
-
-.deepdive-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.5);
-  z-index: 299;
-}
-
-.deepdive-overlay:not([hidden]) { display: block; }
-
-/* close button */
-.btn-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 1rem;
-  margin-bottom: 16px;
-  transition: border-color 0.12s, color 0.12s;
-}
-
-.btn-close:hover { border-color: var(--down); color: var(--down); }
-
-.dd-ticker {
-  font-family: var(--mono);
-  font-size: 1.4rem;
-  font-weight: 700;
-  margin-bottom: 4px;
-}
-
-.dd-sub {
-  font-size: 0.8rem;
-  color: var(--muted);
-  margin-bottom: 14px;
-}
-
-.dd-badges { margin-bottom: 16px; }
-
-.dd-grid {
+/* ─── Market screen ───────────────────────────────────────────────────────── */
+#market-body h2 { margin-block: 32px 4px; }
+.gauges { margin-block: 12px; border-block-start: 1px solid var(--border); }
+.gauges li {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 18px;
-}
-
-.dd-kv {
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 8px 10px;
-}
-
-.dd-k { font-size: var(--fs-xs); color: var(--muted); margin-bottom: 2px; }
-.dd-v { font-family: var(--mono); font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-
-/* graduation highlight in deep-dive */
-.dd-grad-banner {
-  display: flex;
+  grid-template-columns: minmax(200px, 1.5fr) 84px minmax(140px, 1.3fr) 130px;
+  gap: 16px;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: rgba(255, 107, 53, 0.12);
-  border: 1px solid rgba(255, 107, 53, 0.35);
+  padding: 14px 16px;
+  border-block-end: 1px solid var(--border);
+  background: var(--surface);
+}
+.gauges small { display: block; }
+/* 0 is the right edge, 100 the left; the yellow end is the warning zone. */
+.pct { position: relative; height: 12px; border-radius: 2px; background: linear-gradient(to left, var(--border) 90%, var(--warn) 90%); }
+.pct--low { background: linear-gradient(to right, var(--border) 90%, var(--warn) 90%); }
+.pct--both { background: linear-gradient(to left, var(--warn) 20%, var(--border) 20% 80%, var(--warn) 80%); }
+.pct i { position: absolute; top: -4px; width: 4px; height: 20px; margin-inline-start: -2px; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
+.mcs-pill { font-weight: 600; }
+.mcs-pill--watch, .mcs-pill--hot { color: var(--warn); }
+.mcs-pill--unscored { color: var(--muted); font-weight: 400; }
+.chart-wrap { padding: 8px 16px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.chart-wrap .btn-icon { display: block; margin-inline-start: auto; }
+.chart-box { position: relative; height: 260px; }
+.chart-modal {
+  position: fixed;
+  inset: 5vh 4vw;
+  z-index: 31;
+  padding: 16px;
+  border: 1px solid var(--xsh-border-strong);
   border-radius: var(--radius);
-  margin-bottom: 14px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--gold);
+  background: var(--surface);
 }
+.chart-modal-inner { display: flex; flex-direction: column; height: 100%; }
+.chart-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.chart-modal-box { position: relative; flex: 1; min-height: 0; }
 
-.dd-tv-link {
-  display: block;
-  text-align: center;
-  padding: 10px;
-  background: rgba(255, 107, 53, 0.12);
-  border: 1px solid rgba(255, 107, 53, 0.35);
-  border-radius: var(--radius);
-  color: var(--accent);
-  font-weight: 600;
-  font-size: 0.85rem;
-  transition: background 0.15s;
-}
+/* ─── TradingView lists ───────────────────────────────────────────────────── */
+.list-section { margin-block: 28px; }
+.list-section .hint { margin-block-end: 8px; }
+.list-wrap { overflow-x: auto; border-block: 1px solid var(--border); background: var(--surface); }
+.tk-link { min-height: 36px; border: 0; background: none; font-weight: 600; font-size: 1.07rem; }
+.tk-link:hover { color: var(--accent); }
+.list-table .badge { margin-inline-start: 10px; }
 
-.dd-tv-link:hover {
-  background: rgba(255, 107, 53, 0.22);
-  text-decoration: none;
-}
-
-.dd-history-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  padding: 9px;
-  margin-bottom: 10px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
-}
-
-.dd-history-btn:hover { border-color: var(--accent); color: var(--accent); }
-
-/* ═══════════════════════════════════════════════
-   TICKER HISTORY (cross-day lookup in the panel)
-═══════════════════════════════════════════════ */
-.deepdive--wide { width: min(460px, 100vw); }
-
-.dd-chart { margin-bottom: 16px; }
-.dd-chart-canvas { height: 280px; }
-.dd-chart-canvas canvas { width: 100%; height: 100%; display: block; }
-.dd-chart--empty { padding: 14px; font-size: 13px; color: #93a7c6; text-align: center; border: 1px dashed rgba(147, 167, 198, 0.35); }
-.dd-chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; font-size: 11px; color: #93a7c6; }
-.dd-chart-legend i { display: inline-block; width: 10px; height: 3px; margin-inline-end: 4px; vertical-align: 2px; }
-
-.th-loading {
-  display: flex;
+/* ─── Ticker history, inside the side panel ───────────────────────────────── */
   align-items: center;
   gap: 8px;
   padding: 40px 0;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-xs);
 }
 
 .th-empty {
   padding: 24px 0;
-  color: var(--fg-2, var(--text));
-  font-size: 0.88rem;
+  color: var(--text);
+  font-size: var(--fs-sm);
   line-height: 1.6;
 }
 
@@ -1203,7 +461,7 @@ td.col-score {
 }
 
 .th-headline-since {
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
   color: var(--accent);
   font-weight: 600;
   margin-bottom: 8px;
@@ -1306,7 +564,7 @@ td.col-score {
   white-space: nowrap;
 }
 
-.th-badges .badge { font-size: 0.7rem; }
+.th-badges .badge { font-size: var(--fs-xs); }
 
 .th-suggest { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -1333,28 +591,68 @@ td.col-score {
 .th-sugg-meta,
 .btn-miss-meta { color: var(--muted); font-weight: 400; }
 
-/* ═══════════════════════════════════════════════
-   SEARCH CONTROL + TICKER-MISS PROMPT
-═══════════════════════════════════════════════ */
-.ctrl-search { display: flex; align-items: stretch; gap: 4px; }
+/* Jump-to-day, inside the date cell so it is reachable without scrolling the
+   table sideways — the panel is 460px and .th-table-wrap is overflow-x:auto. */
+.th-date { white-space: nowrap; }
 
-.btn-ticker-history {
+.th-jump {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 36px;
-  min-height: 36px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  margin-inline-start: 6px;
+  padding: 2px;
+  border: 0;
   border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: border-color 0.12s, color 0.12s;
+  opacity: 0.55;
 }
 
-.btn-ticker-history:hover { border-color: var(--accent); color: var(--accent); }
+.th-row:hover .th-jump,
+.th-jump:hover,
+.th-jump:focus-visible { opacity: 1; color: var(--text); }
+.th-jump .material-symbols-outlined { font-size: 14px; }
 
-.ctrl-hint { font-size: var(--fs-xs); color: var(--muted); }
+/* The picked row stays marked while its comparison is on screen. */
+.th-row.is-picked { background: var(--hover); }
+.th-row.is-picked .th-date { font-weight: 600; }
+
+.th-since {
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-inline-start-width: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface2);
+  font-size: var(--fs-xs);
+}
+
+.th-since.is-up   { border-inline-start-color: var(--up); }
+.th-since.is-down { border-inline-start-color: var(--down); }
+.th-since.is-empty { color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.th-since.is-empty .material-symbols-outlined { font-size: 16px; }
+.th-since-split { color: var(--warn); margin-top: 8px; }
+
+.th-since-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+.th-since-head .material-symbols-outlined { font-size: 16px; }
+
+.th-since-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px 14px;
+}
+
+.th-since-k { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.th-since-v { display: block; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
+.th-since.is-up   .th-since-pct { color: var(--up); }
+.th-since.is-down .th-since-pct { color: var(--down); }
 
 .ticker-miss {
   display: flex;
@@ -1367,7 +665,7 @@ td.col-score {
   border: 1px solid var(--border);
   border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius);
-  font-size: 0.85rem;
+  font-size: var(--fs-xs);
   color: var(--text);
 }
 
@@ -1375,166 +673,15 @@ td.col-score {
 .ticker-miss .material-symbols-outlined { color: var(--accent); }
 
 /* ═══════════════════════════════════════════════
-   MOBILE — 640px breakpoint
-═══════════════════════════════════════════════ */
-@media (max-width: 640px) {
-  /* hide table, show card list */
-  .table-wrap { display: none; }
-  .card-list  { display: flex; }
-
-  /* summary cards → 2-column compact */
-  .summary-section {
-    grid-template-columns: 1fr;
-  }
-
-  /* 100px min + tighter side padding leaves ~84px of content, enough for the
-     longest label ("Setup/Rec" + its icon = 79px) without wrapping. At the old
-     80px the labels clipped once the type scale moved to a 12px floor. */
-  .summary-cards {
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-    gap: 6px;
-  }
-
-  .stat-card { padding: 10px 8px; }
-
-  .stat-card-val { font-size: 1.2rem; }
-
-  /* controls stack full-width */
-  .controls { gap: 6px; }
-  .ctrl-input,
-  .ctrl-select {
-    width: 100%;
-    min-width: unset;
-    min-height: 44px;  /* tap target */
-    font-size: 1rem;
-  }
-  .ctrl-checkbox { min-height: 44px; font-size: 1rem; }
-
-  /* date picker full-width on mobile */
-  .date-picker-group { width: 100%; order: 3; }
-  .date-picker-btn { flex: 1; justify-content: center; }
-
-  /* calendar popover becomes centered sheet on mobile */
-  .cal-popover {
-    position: fixed;
-    inset-inline: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: auto;
-  }
-
-  /* deep-dive becomes bottom sheet */
-  .deepdive {
-    inset-inline: 0;
-    inset-block-start: auto;
-    inset-block-end: 0;
-    width: 100%;
-    max-height: 80dvh;
-    border-inline-start: none;
-    border-top: 1px solid var(--border);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    transform: translateY(100%);
-  }
-
-  [dir="rtl"] .deepdive {
-    transform: translateY(100%);
-  }
-
-  .deepdive:not([hidden]) {
-    transform: translateY(0);
-  }
-
-  .dd-grid { grid-template-columns: 1fr 1fr 1fr; }
-
-  /* search takes the full row; the Enter hint is redundant on a soft keyboard */
-  .ctrl-search { flex: 1 1 100%; }
-  .ctrl-search .ctrl-input { flex: 1; min-width: 0; }
-  .ctrl-hint { display: none; }
-  .th-peaks { grid-template-columns: 1fr 1fr; }
-
-  main { padding: 12px 12px 80px; }
-
-  .ctrl-count { margin-inline-start: 0; width: 100%; }
-}
-
-.sc-tech { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-size: var(--fs-sm); color: var(--muted); }
-
-/* ═══════════════════════════════════════════════
-   HEADER TABS
-═══════════════════════════════════════════════ */
-.header-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.header-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 14px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  color: var(--muted);
-  font-size: 0.83rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.15s, border-color 0.15s, background 0.15s;
-  min-height: 36px;
-}
-
-.header-tab:hover {
-  color: var(--text);
-  border-color: var(--border);
-  background: var(--surface2);
-}
-
-.header-tab--active {
-  color: var(--accent);
-  border-color: var(--accent);
-  background: rgba(255, 107, 53, 0.10);
-}
-
-.header-tab:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* Phone: four tabs share one row. Must stay after the .header-tab rules above. */
-@media (max-width: 640px) {
-  .header-tabs { width: 100%; min-width: 0; overflow-x: auto; }
-  .header-tab { flex: 1 0 auto; justify-content: center; padding: 6px 8px; }
-  .header-tab .material-symbols-outlined { display: none; }
-  .header-tab:focus-visible { outline-offset: -2px; }
-}
-
-/* ═══════════════════════════════════════════════
    EXPLAINER VIEW
 ═══════════════════════════════════════════════ */
 .explainer {
   max-width: 820px;
-  margin: 0 auto;
-  padding: 32px 20px 80px;
-  direction: rtl;
-}
-
-.explainer-hero {
-  margin-bottom: 36px;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--border);
-}
-
-.explainer-title {
-  font-size: 1.6rem;
-  font-weight: 700;
-  color: var(--text);
-  letter-spacing: -0.025em;
-  margin-bottom: 8px;
+  margin-inline: 0 auto;
 }
 
 .explainer-subtitle {
+  margin-bottom: 28px;
   font-size: 0.95rem;
   color: var(--muted);
   line-height: 1.6;
@@ -1591,14 +738,14 @@ td.col-score {
 }
 
 .explainer-h3 {
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--text);
   margin: 22px 0 10px;
 }
 
 .explainer-prose {
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
   line-height: 1.7;
   margin-bottom: 14px;
@@ -1609,8 +756,7 @@ td.col-score {
 }
 
 .explainer-prose--note {
-  font-style: italic;
-  font-size: 0.85rem;
+  font-size: var(--fs-xs);
   margin-top: 14px;
   margin-bottom: 0;
 }
@@ -1656,7 +802,7 @@ td.col-score {
 }
 
 .explainer-card-title {
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--text);
   flex: 1;
@@ -1681,7 +827,7 @@ td.col-score {
 }
 
 .explainer-card-body {
-  font-size: 0.83rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
   line-height: 1.6;
   margin-bottom: 10px;
@@ -1701,7 +847,7 @@ td.col-score {
 }
 
 .explainer-card-list li {
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
   padding-inline-start: 14px;
   position: relative;
@@ -1721,12 +867,12 @@ td.col-score {
 .explainer-card-note {
   font-size: var(--fs-sm);
   color: var(--muted);
-  font-style: italic;
   margin: 0;
 }
 
 /* Score breakdown grid */
 .explainer-score-grid {
+  margin-bottom: 16px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 10px;
@@ -1751,7 +897,7 @@ td.col-score {
 .explainer-score-item--neg { border-inline-start-color: var(--down); }
 
 .explainer-score-label {
-  font-size: 0.83rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--text);
 }
@@ -1782,13 +928,13 @@ td.col-score {
 
 .explainer-insight-card strong {
   display: block;
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
   color: var(--text);
   margin-bottom: 4px;
 }
 
 .explainer-insight-card p {
-  font-size: 0.80rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
   line-height: 1.55;
   margin: 0;
@@ -1870,7 +1016,7 @@ td.col-score {
 }
 
 .explainer-research-header {
-  font-size: 0.83rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--muted);
   margin-bottom: 8px;
@@ -1905,7 +1051,7 @@ td.col-score {
 .explainer-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   white-space: nowrap;
 }
 
@@ -1956,21 +1102,6 @@ td.col-score {
   color: var(--up);
 }
 
-/* Watchlist freshness: re-flagged by today's scan vs. still there on seniority */
-.explainer-table .wl-live {
-  font-family: var(--sans);
-  color: var(--up);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
-
-.explainer-table .wl-aged {
-  font-family: var(--sans);
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
-
 .explainer-table .et-indent {
   padding-right: 26px;
   color: var(--muted);
@@ -1985,13 +1116,7 @@ td.col-score {
 
 /* Explainer mobile */
 @media (max-width: 640px) {
-  .explainer {
-    padding: 20px 14px 60px;
-  }
-
-  .explainer-title { font-size: 1.3rem; }
-
-  .explainer-cards,
+    .explainer-cards,
   .explainer-cards--row,
   .explainer-score-grid,
   .explainer-research-grid,
@@ -2009,408 +1134,60 @@ td.col-score {
   }
 }
 
-/* ═══════════════════════════════════════════════
-   SCROLLBAR — subtle dark
-═══════════════════════════════════════════════ */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: var(--bg); }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--muted); }
-
-/* ═══════════════════════════════════════════════
-   XSHEVA SHAPE LANGUAGE
-   Radii are deliberately small and technical: buttons and inputs
-   2px, chips 4px, cards 8–12px. Stated once here rather than
-   scattered through every component rule.
-═══════════════════════════════════════════════ */
-.date-picker-btn,
-.date-nav-btn,
-.cal-nav,
-.cal-day,
-.btn-close,
-.btn-expand,
-.btn-show-more,
-.ctrl-input,
-.ctrl-select,
-.header-tab {
-  border-radius: var(--radius-xs);
-}
-
-.badge,
-.streak-chip,
-.conf-tag {
-  border-radius: var(--radius-sm);
-}
-
-/* Hover on dark is a single-colour border state-change — no fill, no
-   translate, no scale. 300ms ease, per the system's motion rule. */
-.date-picker-btn,
-.date-nav-btn,
-.cal-nav,
-.btn-close,
-.btn-expand,
-.btn-show-more,
-.ctrl-input,
-.ctrl-select,
-.header-tab,
-.stat-card,
-.explainer-card {
-  transition: border-color var(--xsh-dur) var(--xsh-ease),
-              color var(--xsh-dur) var(--xsh-ease),
-              background var(--xsh-dur) var(--xsh-ease);
-}
-
-.stat-card:hover,
-.explainer-card:hover {
-  border-color: var(--xsh-primary);
-}
-
-/* ═══════════════════════════════════════════════
-   TOUCH TARGETS (mobile)
-   Every control is ≥44x44 on touch widths. Desktop keeps the compact
-   36px rhythm — a dense table earns that, a thumb does not.
-═══════════════════════════════════════════════ */
-@media (max-width: 640px) {
-  .header-tab,
-  .date-picker-btn,
-  .date-nav-btn,
-  .cal-nav,
-  .btn-close,
-  .btn-expand,
-  .btn-show-more,
-  .ctrl-input,
-  .ctrl-select,
-  .dd-tv-link {
-    min-height: 44px;
+/* ─── Phone and narrow windows: bottom menu, cards instead of the table ───── */
+@media (max-width: 900px) {
+  .side {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+    width: auto;
+    height: auto;
+    padding: 0 0 env(safe-area-inset-bottom);
+    border: 0;
+    border-block-start: 1px solid var(--border);
+    background: var(--surface);
   }
-
-  /* the link is a block with its own padding — centre the label in the taller box */
-  .dd-tv-link {
-    display: flex;
-    align-items: center;
+  .brand { display: none; }
+  .tabs { grid-template-columns: repeat(5, 1fr); gap: 0; }
+  .tab {
+    flex-direction: column;
     justify-content: center;
+    gap: 2px;
+    min-height: var(--bar-h);
+    padding: 0 2px;
+    font-size: var(--fs-xs);
+    line-height: 1.2;
+    text-align: center;
   }
+  .tab .material-symbols-outlined { margin: 0; }
+  .tab[aria-selected="true"] { background: none; color: var(--accent); font-weight: 600; }
+  .tab:focus-visible { outline-offset: -2px; }
+  main { padding: 16px 16px calc(var(--bar-h) + env(safe-area-inset-bottom) + 24px); }
+  h1 { font-size: 1.73rem; }
 
-  .date-nav-btn,
-  .cal-nav,
-  .btn-close,
-  .btn-expand {
-    min-width: 44px;
-  }
+  .date-group { width: 100%; }
+  .market-strip { gap: 6px 12px; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 2px 16px; scrollbar-width: none; }
+  .chip { min-height: 44px; }
+  .tools { gap: 8px; }
+  .search-box { flex: 1 1 100%; }
+  .sort-box { flex: 1 1 200px; }
+  .only-wide { display: none !important; }
+  #table-wrap { display: none; }
+  .card-list { display: block; margin-inline: -16px; }
 
-  /* the checkbox itself stays small; the label row carries the target */
-  .ctrl-checkbox {
-    min-height: 44px;
-    align-items: center;
-  }
+  .gauges { margin-inline: -16px; }
+  .gauges li { grid-template-columns: 1fr auto; gap: 6px 12px; }
+  .gauges li > :first-child { grid-row: 1 / 3; }
+  .gauges .g-value, .mcs-pill { text-align: end; }
+  .mcs-pill { grid-row: 2; grid-column: 2; }
+  .gauges .pct { grid-column: 1 / -1; }
+  .gauges li > span:empty:not(.pct) { display: none; }
+  .deepdive-inner { padding: 12px 16px 40px; }
+  .dd-parts li { grid-template-columns: 124px 1fr 36px; }
+  .chart-modal { inset: 0; }
 }
 
-/* ═══════════════════════════════════════════════
-   REDUCED MOTION
-   The system mandates 300ms transitions throughout; honour the OS
-   preference to switch them off. Chart.js already runs animation:false.
-═══════════════════════════════════════════════ */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-/* ─── Ticker history: "since this signal" comparison ──────────────────────── */
-
-/* First screen-reader-only utility in this sheet. The compare column's header
-   has no visible label (the cell holds an icon button), but an empty <th>
-   leaves the column unnamed for assistive tech. */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* Jump-to-day, inside the date cell so it is reachable without scrolling the
-   table sideways — the panel is 460px and .th-table-wrap is overflow-x:auto. */
-.th-date { white-space: nowrap; }
-
-.th-jump {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-inline-start: 6px;
-  padding: 2px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  opacity: 0.55;
-}
-
-.th-row:hover .th-jump,
-.th-jump:hover,
-.th-jump:focus-visible { opacity: 1; color: var(--text); }
-.th-jump .material-symbols-outlined { font-size: 14px; }
-
-/* The picked row stays marked while its comparison is on screen. */
-.th-row.is-picked { background: rgba(88, 166, 255, 0.12); }
-.th-row.is-picked .th-date { font-weight: 600; }
-
-.th-since {
-  margin: 8px 0 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-inline-start-width: 3px;
-  border-radius: var(--radius-sm);
-  background: var(--surface2);
-  font-size: var(--fs-xs);
-}
-
-.th-since.is-up   { border-inline-start-color: #3fb950; }
-.th-since.is-down { border-inline-start-color: #f85149; }
-.th-since.is-empty { color: var(--muted); display: flex; align-items: center; gap: 6px; }
-.th-since.is-empty .material-symbols-outlined { font-size: 16px; }
-.th-since-split { color: var(--gold); margin-top: 8px; }
-
-.th-since-head {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-bottom: 8px;
-  color: var(--muted);
-}
-.th-since-head .material-symbols-outlined { font-size: 16px; }
-
-.th-since-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 8px 14px;
-}
-
-.th-since-k { display: block; color: var(--muted); font-size: 11px; }
-.th-since-v { display: block; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
-.th-since.is-up   .th-since-pct { color: #3fb950; }
-.th-since.is-down .th-since-pct { color: #f85149; }
-
-/* ─── Real-signal / promoted-near divider ──────────────────────────────────
-   Separates the real-signal block (always first) from near-tier rows shown
-   only because their RS cleared NEAR_ALWAYS_SHOW_RS — see visibleRows(). */
-
-.near-divider-cell {
-  padding: 6px 10px;
-  font-size: 11px;
-  color: var(--muted);
-  background: var(--surface2);
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.near-divider-cell .material-symbols-outlined { font-size: 14px; }
-
-.near-divider-card {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin: 10px 0 6px;
-  padding: 6px 10px;
-  font-size: 11px;
-  color: var(--muted);
-  background: var(--surface2);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-}
-.near-divider-card .material-symbols-outlined { font-size: 14px; }
-
-/* ─── Market Context + computed Williams %R (2026-08-22) ─────────────────── */
-
-.chart-wrap--mc,
-.chart-wrap--wr {
-  grid-column: 1 / -1;
-  border-color: rgba(90, 160, 255, 0.35);
-}
-
-/*
- * auto-fit + minmax is the whole accessibility story of this panel. Six tiles
- * REFLOW into fewer columns as the panel narrows; they never push the row wider
- * than its container, so the panel cannot acquire a horizontal scrollbar. A
- * table here would — that failure has shipped once already (#172 → #175).
- */
-.mc-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.mc-tile {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px 10px;
-  min-width: 0;            /* lets the tile shrink instead of overflowing */
-}
-
-.mc-tile-label {
-  font-size: 11px;
-  color: var(--muted);
-  font-family: var(--mono);
-  margin-bottom: 4px;
-  overflow-wrap: anywhere;  /* long labels wrap rather than widen the grid */
-}
-
-.mc-tile-value {
-  font-size: var(--fs-md, 16px);
-  font-weight: 600;
-  font-family: var(--mono);
-  color: var(--text);
-  /* LTR inside an RTL page: without this a negative reading renders as
-     "0.29%-", with the sign floated to the far side of the number. */
-  direction: ltr;
-  text-align: right;
-}
-
-.mc-tile-pct {
-  font-size: 11px;
-  color: var(--muted);
-  font-family: var(--mono);
-  margin-top: 3px;
-  unicode-bidi: plaintext;   /* keeps "n=498" and "אחוזון 14" each correct */
-}
-
-.mc-tile.is-warn { border-color: rgba(255, 107, 53, 0.65); }
-.mc-tile.is-warn .mc-tile-value { color: #ff6b35; }
-.mc-tile.is-empty .mc-tile-value { color: var(--muted); }
-
-.mc-warncount {
-  flex-shrink: 0;
-  font-size: var(--fs-xs);
-  font-family: var(--mono);
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.mc-warncount.is-hot { color: #ff6b35; font-weight: 600; }
-
-.mc-note {
-  font-size: 11px;
-  color: var(--muted);
-  font-family: var(--mono);
-  margin-top: 6px;
-}
-
-.chart-wrap--wr .chart-box {
-  position: relative;
-  height: 200px;
-}
-
-.mc-subhead {
-  font-size: 11px;
-  color: var(--muted);
-  font-family: var(--mono);
-  margin: 2px 0 6px;
-}
-
-.mc-subhead b { color: var(--text); font-weight: 600; }
-
-/* One-line synthesized verdict above the tiles. */
-.mc-status {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  padding: 8px 12px;
-  border-radius: 8px;
-  margin: 2px 0 10px;
-  border: 1px solid var(--border);
-  background: var(--surface2);
-}
-.mc-status--calm { color: var(--xsh-success); border-color: rgba(74, 222, 128, 0.35); }
-.mc-status--watch { color: #ff6b35; border-color: rgba(255, 107, 53, 0.5); }
-.mc-status--hot { color: var(--xsh-error); border-color: rgba(248, 113, 113, 0.55); }
-.mc-status--unscored { color: var(--muted); border-color: var(--border); }
-.mc-status .mc-status-detail { color: var(--muted); font-weight: 400; font-size: var(--fs-xs); }
-
-/* min-width:0 keeps the panel (a grid item) from being forced wide by its
-   content and overflowing the page on mobile. */
-.chart-wrap--mc { min-width: 0; }
-
-/* Signal-status table — the panel's primary current-state view. */
-.mc-signals-wrap { overflow-x: auto; margin: 6px 0 4px; }
-.mc-signals {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fs-sm);
-}
-.mc-signals thead th {
-  text-align: right;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--muted);
-  letter-spacing: 0.02em;
-  padding: 4px 10px 8px;
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-}
-.mc-signals td {
-  padding: 10px;
-  border-bottom: 1px solid var(--border);
-  vertical-align: middle;
-}
-.mc-signals tbody tr:last-child td { border-bottom: 0; }
-.mc-signals .mcs-num,
-.mc-signals th.mcs-num {
-  width: 1.5rem;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
-  text-align: center;
-}
-.mcs-name-t { display: block; font-weight: 600; color: var(--text); }
-.mcs-sub { display: block; font-size: var(--fs-xs); color: var(--muted); margin-top: 2px; }
-.mcs-reading { font-family: var(--mono); white-space: nowrap; }
-.mcs-reading-v { color: var(--text); }
-/* Trend chip — direction only, muted; the arrow glyph carries up/down/flat. */
-.mcs-trend {
-  display: inline-block;
-  margin-inline-start: 10px;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-}
-/* Neutral on purpose: a rising level is not universally "good" (up VIX is bad,
-   up breadth is fine) — the glyph shows direction, the verdict pill judges. */
-.mcs-arr { font-weight: 700; color: var(--text); }
-.mc-signals .mcs-status,
-.mc-signals th.mcs-status-h { text-align: left; white-space: nowrap; }
-
-/* Verdict pill — outlined, colour by severity, mirrors the status-line palette. */
-.mcs-pill {
-  display: inline-block;
-  padding: 3px 11px;
-  border-radius: 999px;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  border: 1px solid currentColor;
-  white-space: nowrap;
-}
-.mcs-pill--calm { color: var(--xsh-success); }
-.mcs-pill--watch { color: #ff6b35; }
-.mcs-pill--hot { color: var(--xsh-error); }
-.mcs-pill--unscored { color: var(--muted); }
-
-/* Same fixed height as the other two charts — Chart.js with
-   maintainAspectRatio:false needs an explicitly sized box. */
-.mc-chart-box {
-  position: relative;
-  height: 200px;
-  margin-top: 10px;
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

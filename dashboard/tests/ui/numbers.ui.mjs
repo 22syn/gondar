@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { loadApp } from './loadApp.mjs';
 import { DAY_A, DAY_B, row } from './run.mjs';
 
-const { MC_SIGNALS, SCORE_LABELS, buildSinceSignal } = loadApp(['MC_SIGNALS', 'SCORE_LABELS', 'buildSinceSignal']);
-const structure = MC_SIGNALS.find((s) => s.name === 'מבנה מחיר');
+const { structureStatus, marketVerdict, buildSinceSignal } = loadApp(['structureStatus', 'marketVerdict', 'buildSinceSignal']);
 const series = (closes) => ({ d: closes.map((c) => c[0]), c: closes.map((c) => c[1]) });
 const pick = { scan_date: DAY_A, price: 100 };
 
@@ -19,15 +18,18 @@ export default [
   ['4: price structure breaks against the previous day support', () => {
     const prev = market(DAY_A);
     const broke = market(DAY_B, {}, { spx_close: 5900, spx_support: 5800 });
-    assert.equal(structure.status(broke, prev).word, 'נשבר');
-    assert.equal(structure.status(market(DAY_B), prev).word, 'שלם');
-    assert.equal(structure.status(broke, market(DAY_A, {}, { spx_support: null })).cls, 'unscored');
-    assert.equal(structure.status(broke).cls, 'unscored');
+    assert.equal(structureStatus(broke, prev).word, 'נשבר');
+    assert.equal(structureStatus(market(DAY_B), prev).word, 'שלם');
+    assert.equal(structureStatus(broke, market(DAY_A, {}, { spx_support: null })).cls, 'unscored');
+    assert.equal(structureStatus(broke).cls, 'unscored');
+    assert.equal(marketVerdict(broke, prev).cls, 'hot');
+    assert.equal(marketVerdict(market(DAY_B), prev).cls, 'calm');
   }],
 
-  ['39: score bucket labels stay left to right', () => {
-    // Both ends: a leading mark alone still draws "85+" as "+85".
-    for (const label of SCORE_LABELS) assert.ok(label.startsWith('\u200E') && label.endsWith('\u200E'), label);
+  ['a market day without percentiles is never called fine', () => {
+    const empty = { scan_date: DAY_B, warn_count: null, pct: {} };
+    assert.equal(marketVerdict(empty).cls, 'unscored');
+    assert.equal(marketVerdict({ ...empty, spy_wr_1w: -85 }).cls, 'hot');
   }],
 
   ['38: a split between the signal and today does not read as a crash', () => {
@@ -78,12 +80,12 @@ export default [
 
   ['8: pivot distance uses the bases sign, below the pivot is negative', async ({ open }) => {
     const { page } = await open({ api: { '/api/signals': [row('AAA', { dist_pivot: 2 }), row('BBB', { dist_pivot: 0, rs: 1 })] } });
-    const value = () => page.locator('.dd-kv', { hasText: 'מהפיבוט' }).locator('.dd-v').innerText();
+    const value = () => page.locator('.dd-kv', { hasText: 'מרמת הפריצה' }).locator('.dd-v').innerText();
     await page.click('#grid-body tr >> nth=0');
     assert.equal(await value(), '-2.0%');
     await page.keyboard.press('Escape');
     await page.click('#grid-body tr >> nth=1');
-    assert.equal(await value(), 'מעל הפיבוט');
+    assert.equal(await value(), 'מעל הרמה');
   }],
 
   ['10: days on the list are never negative', async ({ open }) => {
@@ -96,18 +98,19 @@ export default [
 
   ['11: opposite-tail readings are not green and the headline is not calm', async ({ open }) => {
     for (const [pct, word] of [
-      [{ vix: 99 }, 'VIX גבוה'],
+      [{ vix: 99 }, 'פחד גבוה'],
       [{ s5fi: 2 }, 'רוחב חלש'],
       [{ spx_dist_sma150: 3 }, 'מתחת למגמה'],
     ]) {
       const { page } = await open({ api: { '/api/market-context': [market(DAY_A), market(DAY_B, pct)] } });
       await page.waitForSelector('#mc-status:not([hidden])');
+      const strip = page.locator('#mc-status');
+      assert.doesNotMatch(await strip.getAttribute('class'), /calm/, word);
+      assert.match(await strip.innerText(), new RegExp(word));
+      await page.click('#market-strip');
       const pill = page.locator('.mcs-pill', { hasText: word });
       assert.equal(await pill.count(), 1, word);
       assert.doesNotMatch(await pill.getAttribute('class'), /calm/);
-      const head = page.locator('#mc-status');
-      assert.doesNotMatch(await head.getAttribute('class'), /calm/, word);
-      assert.match(await head.innerText(), new RegExp(word));
       await page.context().close();
     }
   }],
@@ -119,6 +122,6 @@ export default [
     });
     const card = await page.locator('.signal-card').innerText();
     assert.match(card, /ירידה/);
-    assert.match(card, /שבר 50/);
+    assert.match(card, /שבר ממוצע 50/);
   }],
 ];

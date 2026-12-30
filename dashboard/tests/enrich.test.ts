@@ -124,3 +124,20 @@ describe('enrichRows — purity & multi-signal rank', () => {
     expect(out.streak).toBe(0);
   });
 });
+
+describe('enrichRows — is_new', () => {
+  const today = [{ scan_date: D3, ticker: 'AAA', signal: 'setupFull', signals: 'setupFull', score: 60 }];
+  const lean = [{ scan_date: D2, ticker: 'AAA', signal: 'breakout', signals: 'breakout', score: 60 }];
+
+  it('is true only when neither pipeline had it in the previous scan', () => {
+    expect(enrichRows(today, [], dateSeq, [])[0].is_new).toBe(true);
+    expect(enrichRows(today, lean, dateSeq, [])[0].is_new).toBe(false);
+    expect(enrichRows(today, [], dateSeq, [{ scan_date: D2, ticker: 'AAA' }])[0].is_new).toBe(false);
+    expect(enrichRows(today, [], dateSeq, [{ scan_date: D1, ticker: 'AAA' }])[0].is_new).toBe(true);
+  });
+
+  it('is unknown when the setup rows could not be read, and false on the first day', () => {
+    expect(enrichRows(today, [], dateSeq, null)[0].is_new).toBeNull();
+    expect(enrichRows(today, [], [D3], [])[0].is_new).toBe(false);
+  });
+});

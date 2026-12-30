@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GONDAR — Dashboard</title>
+  <title>גונדר</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
     rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600&family=Space+Grotesk:wght@700&display=swap"
   >
   <link
     rel="stylesheet"
@@ -26,284 +26,139 @@
           crossorigin="anonymous"></script>
 </head>
 <body>
-
-  <!-- ════════════════════════════════════════
-       HEADER
-  ════════════════════════════════════════ -->
-  <header class="site-header" role="banner">
-    <div class="header-brand">
+<div class="shell">
+  <header class="side">
+    <div class="brand">
       <!-- XSHEVA logo: the X7 mark stands in for the X, followed by SHEVA. Letters take the text colour. -->
-      <span class="brand-by"><svg class="brand-logo" viewBox="0 0 4385 734" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="XSHEVA"><g transform="translate(24 24) scale(3.0625) translate(-39.38 -16.0)"><path fill="currentColor" d="M39.38 16.00 L87.28 16.00 L119.91 72.52 L95.96 114.00 Z M160.03 142.00 L216.61 240.00 L168.71 240.00 L136.08 183.48 Z"/><path fill="#FF6B35" d="M103.45 16.00 L216.61 16.00 L87.28 240.00 L39.38 240.00 L144.76 57.48 L127.40 57.48 Z"/></g><path fill="currentColor" transform="translate(-119.2 0)" d="M1145 722Q1080 722 1023.0 710.5Q966 699 922.5 673.0Q879 647 854.0 604.5Q829 562 829 500Q829 496 829.0 491.0Q829 486 830 483H1003Q1003 486 1002.5 490.5Q1002 495 1002 498Q1002 530 1018.5 549.5Q1035 569 1065.0 577.5Q1095 586 1135 586Q1157 586 1176.0 584.0Q1195 582 1210.0 577.0Q1225 572 1236.5 564.5Q1248 557 1253.5 546.5Q1259 536 1259 522Q1259 499 1241.5 484.0Q1224 469 1194.5 459.0Q1165 449 1128.0 440.0Q1091 431 1051.0 421.0Q1011 411 974.0 396.0Q937 381 907.5 358.0Q878 335 860.5 300.5Q843 266 843 217Q843 163 866.0 123.5Q889 84 929.5 59.0Q970 34 1023.0 22.5Q1076 11 1136 11Q1195 11 1246.5 23.0Q1298 35 1338.0 60.5Q1378 86 1400.5 124.5Q1423 163 1424 217V229H1252V222Q1252 199 1239.5 181.5Q1227 164 1202.0 153.5Q1177 143 1140 143Q1103 143 1077.5 150.0Q1052 157 1038.5 170.0Q1025 183 1025 201Q1025 223 1042.5 237.0Q1060 251 1090.0 261.0Q1120 271 1157.0 279.5Q1194 288 1233.5 297.5Q1273 307 1310.0 321.5Q1347 336 1377.0 358.5Q1407 381 1424.5 414.0Q1442 447 1442 494Q1442 576 1403.5 626.0Q1365 676 1297.5 699.0Q1230 722 1145 722Z M1577 710V23H1756V287H2035V23H2214V710H2035V433H1756V710Z M2386 710V23H2953V163H2565V292H2904V429H2565V570H2960V710Z M3289 710 3042 23H3234L3360 411Q3364 423 3370.0 442.5Q3376 462 3382.5 482.5Q3389 503 3393 519H3400Q3405 504 3410.5 484.5Q3416 465 3422.0 445.5Q3428 426 3432 412L3558 23H3743L3497 710Z M3742 710 4000 23H4215L4473 710H4282L4241 591H3967L3926 710ZM4010 457H4197L4148 312Q4144 301 4138.5 284.5Q4133 268 4127.5 249.5Q4122 231 4117.0 212.0Q4112 193 4107 179H4100Q4096 198 4088.5 222.0Q4081 246 4073.5 270.0Q4066 294 4060 312Z"/></svg></span>
+      <svg class="brand-logo" viewBox="0 0 4385 734" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="XSHEVA"><g transform="translate(24 24) scale(3.0625) translate(-39.38 -16.0)"><path fill="currentColor" d="M39.38 16.00 L87.28 16.00 L119.91 72.52 L95.96 114.00 Z M160.03 142.00 L216.61 240.00 L168.71 240.00 L136.08 183.48 Z"/><path fill="#FF6B35" d="M103.45 16.00 L216.61 16.00 L87.28 240.00 L39.38 240.00 L144.76 57.48 L127.40 57.48 Z"/></g><path fill="currentColor" transform="translate(-119.2 0)" d="M1145 722Q1080 722 1023.0 710.5Q966 699 922.5 673.0Q879 647 854.0 604.5Q829 562 829 500Q829 496 829.0 491.0Q829 486 830 483H1003Q1003 486 1002.5 490.5Q1002 495 1002 498Q1002 530 1018.5 549.5Q1035 569 1065.0 577.5Q1095 586 1135 586Q1157 586 1176.0 584.0Q1195 582 1210.0 577.0Q1225 572 1236.5 564.5Q1248 557 1253.5 546.5Q1259 536 1259 522Q1259 499 1241.5 484.0Q1224 469 1194.5 459.0Q1165 449 1128.0 440.0Q1091 431 1051.0 421.0Q1011 411 974.0 396.0Q937 381 907.5 358.0Q878 335 860.5 300.5Q843 266 843 217Q843 163 866.0 123.5Q889 84 929.5 59.0Q970 34 1023.0 22.5Q1076 11 1136 11Q1195 11 1246.5 23.0Q1298 35 1338.0 60.5Q1378 86 1400.5 124.5Q1423 163 1424 217V229H1252V222Q1252 199 1239.5 181.5Q1227 164 1202.0 153.5Q1177 143 1140 143Q1103 143 1077.5 150.0Q1052 157 1038.5 170.0Q1025 183 1025 201Q1025 223 1042.5 237.0Q1060 251 1090.0 261.0Q1120 271 1157.0 279.5Q1194 288 1233.5 297.5Q1273 307 1310.0 321.5Q1347 336 1377.0 358.5Q1407 381 1424.5 414.0Q1442 447 1442 494Q1442 576 1403.5 626.0Q1365 676 1297.5 699.0Q1230 722 1145 722Z M1577 710V23H1756V287H2035V23H2214V710H2035V433H1756V710Z M2386 710V23H2953V163H2565V292H2904V429H2565V570H2960V710Z M3289 710 3042 23H3234L3360 411Q3364 423 3370.0 442.5Q3376 462 3382.5 482.5Q3389 503 3393 519H3400Q3405 504 3410.5 484.5Q3416 465 3422.0 445.5Q3428 426 3432 412L3558 23H3743L3497 710Z M3742 710 4000 23H4215L4473 710H4282L4241 591H3967L3926 710ZM4010 457H4197L4148 312Q4144 301 4138.5 284.5Q4133 268 4127.5 249.5Q4122 231 4117.0 212.0Q4112 193 4107 179H4100Q4096 198 4088.5 222.0Q4081 246 4073.5 270.0Q4066 294 4060 312Z"/></svg>
       <span class="brand-name">GONDAR</span>
     </div>
-
-    <!-- View tabs -->
-    <nav class="header-tabs" role="tablist" aria-label="תפריט ראשי">
-      <button
-        class="header-tab header-tab--active"
-        id="tab-signals"
-        role="tab"
-        aria-selected="true"
-        aria-controls="view-signals"
-      ><span class="material-symbols-outlined" aria-hidden="true">radar</span>סיגנלים</button>
-      <button
-        class="header-tab"
-        id="tab-watchlist"
-        role="tab"
-        aria-selected="false"
-        aria-controls="view-watchlist"
-      ><span class="material-symbols-outlined" aria-hidden="true">list_alt</span>Watchlist</button>
-      <button
-        class="header-tab"
-        id="tab-bases"
-        role="tab"
-        aria-selected="false"
-        aria-controls="view-bases"
-      ><span class="material-symbols-outlined" aria-hidden="true">stacked_line_chart</span>בסיסים</button>
-      <button
-        class="header-tab"
-        id="tab-explainer"
-        role="tab"
-        aria-selected="false"
-        aria-controls="view-explainer"
-      ><span class="material-symbols-outlined" aria-hidden="true">help</span>איך זה עובד</button>
-    </nav>
-
-    <!-- Date picker control group -->
-    <div class="date-picker-group">
-      <button
-        class="date-nav-btn"
-        id="btn-prev-day"
-        aria-label="יום קודם"
-        title="יום קודם"
-      >‹</button>
-
-      <button
-        class="date-picker-btn"
-        id="btn-date-picker"
-        aria-haspopup="true"
-        aria-expanded="false"
-        aria-controls="cal-popover"
-      >
-        <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
-        <span id="selected-date">—</span>
-        <span class="date-picker-caret" aria-hidden="true">▾</span>
-      </button>
-
-      <button
-        class="date-nav-btn"
-        id="btn-next-day"
-        aria-label="יום הבא"
-        title="יום הבא"
-      >›</button>
+    <div class="tabs" id="tabs" role="tablist" aria-label="מסכים" aria-orientation="vertical">
+      <button type="button" class="tab" id="tab-signals" role="tab" aria-selected="true" aria-controls="view-signals"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>איתותים</button>
+      <button type="button" class="tab" id="tab-bases" role="tab" aria-selected="false" aria-controls="view-bases" tabindex="-1"><span class="material-symbols-outlined" aria-hidden="true">stacked_line_chart</span>בסיסים</button>
+      <button type="button" class="tab" id="tab-market" role="tab" aria-selected="false" aria-controls="view-market" tabindex="-1"><span class="material-symbols-outlined" aria-hidden="true">speed</span>השוק</button>
+      <button type="button" class="tab" id="tab-watchlist" role="tab" aria-selected="false" aria-controls="view-watchlist" tabindex="-1"><span class="material-symbols-outlined" aria-hidden="true">list_alt</span>רשימות</button>
+      <button type="button" class="tab" id="tab-explainer" role="tab" aria-selected="false" aria-controls="view-explainer" tabindex="-1"><span class="material-symbols-outlined" aria-hidden="true">help</span>איך זה עובד</button>
     </div>
-
-    <!-- Calendar popover -->
-    <div
-      id="cal-popover"
-      class="cal-popover"
-      role="dialog"
-      aria-modal="false"
-      aria-label="בחירת תאריך"
-      hidden
-    >
-      <div class="cal-header">
-        <button class="cal-nav" id="cal-prev-month" aria-label="חודש קודם">‹</button>
-        <span class="cal-month-label" id="cal-month-label" aria-live="polite"></span>
-        <button class="cal-nav" id="cal-next-month" aria-label="חודש הבא">›</button>
-      </div>
-      <div class="cal-weekdays" aria-hidden="true">
-        <!-- injected by JS: Sun Mon Tue … in RTL order -->
-      </div>
-      <div class="cal-grid" id="cal-grid" role="grid" aria-label="לוח חודש"></div>
-    </div>
-
-    <div class="header-meta" id="header-meta" aria-live="polite"></div>
   </header>
 
-  <!-- ════════════════════════════════════════
-       SIGNALS VIEW (default)
-  ════════════════════════════════════════ -->
-  <div id="view-signals" role="tabpanel" aria-labelledby="tab-signals">
   <main>
-    <section class="summary-section" aria-label="סיכום יומי">
-      <div class="summary-cards" id="cards" role="list"></div>
-      <div class="chart-wrap" id="chart-wrap">
-        <p class="chart-title">התפלגות ציונים</p>
-        <canvas id="dist-chart" height="130" aria-label="היסטוגרמת ציונים" role="img"></canvas>
+    <div class="page-bar">
+      <div class="page-head">
+        <h1 id="page-title">איתותים</h1>
+        <p id="header-meta" role="status"></p>
       </div>
-      <!-- Market Context (2026-08-22). Six market-wide gauges, DISPLAY ONLY —
-           nothing here gates or ranks a signal. Deliberately a wrapping grid
-           rather than a table: a table of ten numbers needs horizontal scroll
-           on a narrow panel, and that has already shipped once here as an
-           "all pass" feature nobody could actually use. -->
-      <div class="chart-wrap chart-wrap--mc" id="market-context-wrap" hidden>
-        <div class="chart-title-row">
-          <p class="chart-title"><span class="material-symbols-outlined" aria-hidden="true">public</span>Market Context <span class="chart-subtitle">לחץ שוק רחב — תיאורי בלבד, לא מסנן ולא מדרג שום סיגנל · אזהרה = האחוזון של המדד בהיסטוריה של עצמו, לא סף קבוע</span></p>
-          <p class="mc-warncount" id="mc-warncount" hidden></p>
-          <button class="btn-expand" id="btn-expand-mc" aria-label="הגדל גרף" title="הגדל גרף" hidden><span class="material-symbols-outlined" aria-hidden="true">open_in_full</span></button>
-        </div>
-        <!-- One-line verdict synthesized from the tiles below. The 2026-08-24
-             backtest showed the aggregate counter has no predictive lift while
-             single-gauge extremes ran 3-5x base rate, so the line always names
-             the most extreme gauge — never just the count. -->
-        <p class="mc-status" id="mc-status" hidden></p>
-        <!-- Signal-status table: one row per gauge — plain-language name +
-             what it measures + the live reading + a verdict pill. Replaced the
-             raw tiles and the historical heatmap/breadth chart, which showed
-             numbers without a takeaway; the pill states the verdict in words. -->
-        <div class="mc-signals-wrap">
-          <table class="mc-signals" id="mc-signals">
-            <thead>
-              <tr>
-                <th class="mcs-num" scope="col">#</th>
-                <th scope="col">סיגנל</th>
-                <th scope="col">קריאה</th>
-                <th class="mcs-status-h" scope="col">סטטוס</th>
-              </tr>
-            </thead>
-            <tbody id="mc-signals-body"></tbody>
-          </table>
-        </div>
-        <!-- Reported beside the six, not inside them: warn_count says "N/6" and
-             250 backfilled rows already carry that definition. -->
-        <p class="mc-subhead">רוחב על היוניברס של הרדאר — <b>לא</b> תחליף ל-S5FI, מדד נפרד</p>
-        <div class="mc-grid mc-grid--spread" id="mc-spread" role="list" hidden></div>
-        <!-- The two breadth lines with the gap between them shaded. The gap IS
-             the spread, so drawing it beats plotting the subtraction: you can
-             see which side is leading, not just by how much. -->
-        <div class="chart-box mc-chart-box" id="mc-chart-wrap" hidden>
-          <canvas id="mc-chart" aria-label="גרף רוחב: S5FI מול היוניברס, והפער ביניהם" role="img"></canvas>
-        </div>
-        <p class="mc-note" id="mc-note" hidden></p>
-      </div>
-
-      <!-- Williams %R, computed. Replaces the weekly TradingView screenshot:
-           the formula matches TradingView to every displayed digit, so this is
-           the same reading as a number we can store, chart and backtest. -->
-      <div class="chart-wrap chart-wrap--wr" id="wr-wrap" hidden>
-        <div class="chart-title-row">
-          <p class="chart-title"><span class="material-symbols-outlined" aria-hidden="true">trending_down</span>Williams %R (14) <span class="chart-subtitle">SPY ו-QQQ, יומי ושבועי — מחושב אצלנו, זהה לערך של TradingView · מתחת ל-‎80‎- פאניקה, מעל ‎20‎- overbought</span></p>
-          <button class="btn-expand" id="btn-expand-wr" aria-label="הגדל גרף" title="הגדל גרף"><span class="material-symbols-outlined" aria-hidden="true">open_in_full</span></button>
-        </div>
-        <div class="mc-grid mc-grid--wr" id="wr-grid" role="list"></div>
-        <div class="chart-box">
-          <canvas id="wr-chart" aria-label="גרף Williams %R שבועי ל-SPY ו-QQQ" role="img"></canvas>
+      <div class="date-group" id="date-group">
+        <button type="button" id="btn-prev-day" aria-label="יום מסחר קודם"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+        <button type="button" id="btn-date-picker" aria-label="בחירת יום" aria-describedby="selected-date" aria-haspopup="dialog" aria-expanded="false" aria-controls="cal-popover"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span><bdi id="selected-date" dir="ltr">—</bdi></button>
+        <button type="button" id="btn-next-day" aria-label="יום מסחר הבא"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+        <div id="cal-popover" class="cal-popover" role="dialog" aria-label="בחירת יום" hidden>
+          <div class="cal-header">
+            <button type="button" id="cal-prev-month" aria-label="חודש קודם"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+            <b id="cal-month-label" aria-live="polite"></b>
+            <button type="button" id="cal-next-month" aria-label="חודש הבא"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+          </div>
+          <div class="cal-weekdays" aria-hidden="true"></div>
+          <div class="cal-grid" id="cal-grid"></div>
         </div>
       </div>
-
-    </section>
-
-    <!-- ════════════════════════════════════════
-         CONTROLS
-    ════════════════════════════════════════ -->
-    <section class="controls" role="search" aria-label="סינון וחיפוש">
-      <!-- Two searches in one box, on purpose: typing filters the day on
-           screen (as it always did), Enter / the button looks the ticker up
-           across EVERY scan day via /api/ticker. The datalist is the full
-           scanned universe, so names absent from today still autocomplete. -->
-      <div class="ctrl-search">
-        <input
-          type="search"
-          id="search"
-          class="ctrl-input"
-          placeholder="חיפוש טיקר…"
-          aria-label="חיפוש לפי טיקר — Enter לכל ההיסטוריה"
-          aria-describedby="search-hint"
-          list="ticker-list"
-          autocomplete="off"
-          spellcheck="false"
-        >
-        <button
-          type="button"
-          class="btn-ticker-history"
-          id="btn-ticker-history"
-          aria-label="הצג היסטוריה מלאה של הטיקר"
-          title="היסטוריה מלאה בכל הסריקות (Enter)"
-        ><span class="material-symbols-outlined" aria-hidden="true">history</span></button>
-        <datalist id="ticker-list"></datalist>
-      </div>
-      <span class="ctrl-hint" id="search-hint">Enter = כל ההיסטוריה</span>
-      <select id="f-region" class="ctrl-select" aria-label="סינון לפי אזור">
-        <option value="">כל האזורים</option>
-        <option>US</option>
-        <option>TASE</option>
-        <option>Foreign</option>
-      </select>
-      <!-- Native <option> renders text only — no icon font, no markup. Plain
-           labels here are the on-system choice, not a dropped marker. -->
-      <select id="f-signal" class="ctrl-select" aria-label="סינון לפי סיגנל">
-        <option value="">כל הסיגנלים</option>
-        <option value="setupFull">Stage 2 Full</option>
-        <option value="setupClose">Stage 2 Close</option>
-        <option value="setupRecovery">Setup Recovery</option>
-        <option value="breakout">Breakout</option>
-        <option value="highVolume">High Volume</option>
-        <option value="pullback">Pullback</option>
-        <option value="creep">Stairstep</option>
-        <option value="nearBreakout">Near Breakout</option>
-        <option value="nearHighVol">Near High Vol</option>
-        <option value="nearPullback">Near Pullback</option>
-      </select>
-      <label class="ctrl-checkbox" for="f-stage2">
-        <input type="checkbox" id="f-stage2">
-        <span>Stage 2 בלבד</span>
-      </label>
-      <label class="ctrl-checkbox" for="f-hide4">
-        <input type="checkbox" id="f-hide4">
-        <span>הסתר שלב 4</span>
-      </label>
-      <label class="ctrl-checkbox" for="f-grad">
-        <input type="checkbox" id="f-grad">
-        <span><span class="material-symbols-outlined" aria-hidden="true">school</span>Grad בלבד</span>
-      </label>
-      <label class="ctrl-checkbox" for="f-near">
-        <input type="checkbox" id="f-near">
-        <span><span class="material-symbols-outlined" aria-hidden="true">hourglass_empty</span>הצג רשימת מעקב שקטה</span>
-      </label>
-      <span class="ctrl-count" id="row-count" aria-live="polite" aria-atomic="true"></span>
-    </section>
-
-    <!-- ════════════════════════════════════════
-         TABLE (desktop)
-    ════════════════════════════════════════ -->
-    <div class="table-wrap" role="region" aria-label="טבלת סיגנלים">
-      <table id="grid" aria-live="polite">
-        <thead id="grid-head"></thead>
-        <tbody id="grid-body"></tbody>
-      </table>
     </div>
 
-    <!-- ════════════════════════════════════════
-         CARD LIST (mobile, same data)
-    ════════════════════════════════════════ -->
-    <div class="card-list" id="card-list" aria-live="polite" aria-label="רשימת סיגנלים"></div>
+    <!-- Signals -->
+    <div id="view-signals" role="tabpanel" aria-labelledby="tab-signals">
+      <button type="button" class="market-strip" id="market-strip" hidden>
+        <b>מצב השוק</b>
+        <span id="mc-status" class="mc-status"></span>
+        <span class="dots" id="mc-dots" aria-hidden="true"></span>
+        <small id="mc-warncount"></small>
+        <span class="more-link">לפירוט</span>
+      </button>
 
-    <!-- "load more" — reveals the hidden near tier -->
-    <div class="show-more-wrap" id="show-more-wrap" hidden>
-      <button type="button" class="btn-show-more" id="btn-show-more"></button>
+      <div class="chips" id="signal-chips" role="group" aria-label="סוג איתות"></div>
+
+      <!-- Two searches in one box, on purpose: typing filters the day on screen, Enter or the
+           button looks the ticker up across every scan day via /api/ticker. The datalist is the
+           full scanned universe, so names absent from this day still autocomplete. -->
+      <div class="tools" role="search" aria-label="סינון וחיפוש">
+        <div class="search-box">
+          <input type="search" id="search" placeholder="חיפוש מניה" aria-label="חיפוש מניה. אנטר מחפש בכל ההיסטוריה" list="ticker-list" autocomplete="off" spellcheck="false">
+          <button type="button" id="btn-ticker-history" aria-label="חיפוש המניה בכל ההיסטוריה" title="חיפוש בכל ההיסטוריה (אנטר)"><span class="material-symbols-outlined" aria-hidden="true">history</span></button>
+          <datalist id="ticker-list"></datalist>
+        </div>
+        <div class="sort-box">
+          <select id="sort" aria-label="מיון"></select>
+          <button type="button" id="btn-sort-dir"></button>
+        </div>
+        <label><input type="checkbox" id="f-stage2">רק במגמת עלייה</label>
+        <label class="only-wide"><input type="checkbox" id="f-all-cols">כל העמודות</label>
+        <button type="button" class="btn" id="btn-more" aria-expanded="false" aria-controls="more-filters">עוד סינון</button>
+        <button type="button" class="btn" id="btn-clear" hidden>נקה סינון</button>
+        <span class="row-count" id="row-count" role="status"></span>
+      </div>
+      <div class="tools" id="more-filters" hidden>
+        <select id="f-region" aria-label="אזור">
+          <option value="">כל האזורים</option>
+          <option value="US">ארה"ב</option>
+          <option value="TASE">תל אביב</option>
+          <option value="Foreign">שאר העולם</option>
+        </select>
+        <label><input type="checkbox" id="f-hide4">בלי מניות במגמת ירידה</label>
+        <label><input type="checkbox" id="f-grad">רק מי שעברה מאתמול לפריצה, נפח חריג או תיקון</label>
+        <label><input type="checkbox" id="f-near">גם מניות שרק קרובות לאיתות</label>
+      </div>
+
+      <div class="table-wrap" id="table-wrap">
+        <table id="grid" aria-label="איתותים">
+          <thead id="grid-head"></thead>
+          <tbody id="grid-body"></tbody>
+        </table>
+      </div>
+      <div class="card-list" id="card-list"></div>
+
+      <!-- Reveals the hidden near tier -->
+      <div class="show-more-wrap" id="show-more-wrap" hidden><button type="button" class="btn" id="btn-show-more"></button></div>
+      <!-- Searched ticker absent from this day: offer the lookup across days -->
+      <div class="ticker-miss" id="ticker-miss" role="status" hidden></div>
+      <div class="state-msg" id="state-msg" role="status" hidden></div>
     </div>
 
-    <!-- ticker searched but absent from this day → offer the cross-day lookup -->
-    <div class="ticker-miss" id="ticker-miss" role="status" hidden></div>
+    <!-- Weekly base scan: own method, own data -->
+    <div id="view-bases" role="tabpanel" aria-labelledby="tab-bases" hidden>
+      <div id="bases-root"></div>
+    </div>
 
-    <!-- loading / empty states -->
-    <div class="state-msg" id="state-msg" hidden></div>
-  </main>
-  </div><!-- /view-signals -->
+    <!-- Market state. Display only: nothing here gates or ranks a signal. -->
+    <div id="view-market" role="tabpanel" aria-labelledby="tab-market" hidden>
+      <p class="state-msg" id="market-empty">טוען את מצב השוק…</p>
+      <div id="market-body" hidden>
+        <ul class="gauges" id="mc-gauges"></ul>
 
-  <!-- ════════════════════════════════════════
-       CURRENT TRADINGVIEW WATCHLIST VIEW
-  ════════════════════════════════════════ -->
-  <div id="view-watchlist" role="tabpanel" aria-labelledby="tab-watchlist" hidden>
-    <article class="explainer" aria-label="Watchlist נוכחי ב-TradingView">
-      <div class="explainer-hero">
-        <div class="explainer-title"><span class="material-symbols-outlined" aria-hidden="true">monitor</span>מה נמצא עכשיו על TradingView</div>
-        <div class="explainer-subtitle" id="watchlist-meta">טוען…</div>
+        <h2>האם השוק מתוח לטווח קצר</h2>
+        <p class="hint">מיקום המחיר בטווח של 14 הימים או השבועות האחרונים (Williams %R). מתחת ל-<bdi dir="ltr">-80</bdi> השוק בפאניקה, מעל <bdi dir="ltr">-20</bdi> הוא מתוח למעלה.</p>
+        <ul class="gauges" id="wr-gauges"></ul>
+        <div class="chart-wrap" id="wr-chart-wrap" hidden>
+          <button type="button" class="btn-icon" id="btn-expand-wr" aria-label="הגדלת הגרף"><span class="material-symbols-outlined" aria-hidden="true">open_in_full</span></button>
+          <div class="chart-box"><canvas id="wr-chart" role="img" aria-label="גרף שבועי של S&amp;P 500 ונאסד&quot;ק 100 בסולם שבין מינוס 100 לאפס"></canvas></div>
+        </div>
+
+        <div id="own-wrap" hidden>
+          <h2>המניות שלנו מול השוק</h2>
+          <p class="hint">שני מדדים נפרדים, לא חלק מששת מדדי השוק.</p>
+          <ul class="gauges" id="own-gauges"></ul>
+          <div class="chart-wrap" id="mc-chart-wrap" hidden>
+            <button type="button" class="btn-icon" id="btn-expand-mc" aria-label="הגדלת הגרף"><span class="material-symbols-outlined" aria-hidden="true">open_in_full</span></button>
+            <div class="chart-box"><canvas id="mc-chart" role="img" aria-label="גרף של רוחב השוק מול המניות שלנו, והפער ביניהם"></canvas></div>
+          </div>
+        </div>
+        <p class="hint" id="mc-note"></p>
       </div>
-      <!-- Lifecycle docs — how these lists are built, refreshed, and pruned.
-           Collapsed by default: the tables are what the tab is for, the docs
-           are reference material you open once and then stop needing. -->
+    </div>
+
+    <!-- Current TradingView lists -->
+    <div id="view-watchlist" role="tabpanel" aria-labelledby="tab-watchlist" hidden>
+      <p class="hint" id="watchlist-meta">טוען…</p>
+      <div id="watchlist-sections"></div>
+      <div class="explainer">
       <details class="explainer-collapse">
         <summary class="explainer-collapse-summary">
           <span class="material-symbols-outlined" aria-hidden="true">sync</span>
@@ -323,63 +178,63 @@
         <div class="explainer-score-grid">
           <div class="explainer-score-item explainer-score-item--pos">
             <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">trending_up</span>Lean Radar - Breakouts — רשימת פעולה</span>
- <span class="explainer-score-detail"> Graduated שהסיגנל שלהן היום הוא breakout אמיתי + פריצות קונסולידציה אמיתיות. אלה המניות להסתכל עליהן <em>היום</em>.</span>
+ <span class="explainer-score-detail">פריצות אמיתיות, כולל מניות שאתמול היו רק קרובות לפריצה. אלה המניות להסתכל עליהן <em>היום</em>.</span>
           </div>
           <div class="explainer-score-item explainer-score-item--pos">
             <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">hourglass_empty</span>Lean Radar - Near — רשימת מעקב</span>
-            <span class="explainer-score-detail">nearConsolidation בלבד — עד 2% מהפיבוט, כלומר יום-יומיים לפני פריצה. נועדה לתפוס את המעבר.</span>
+            <span class="explainer-score-detail">עד 2% מרמת הפריצה, כלומר יום-יומיים לפני פריצה. נועדה לתפוס את המעבר.</span>
           </div>
         </div>
         <p class="explainer-prose explainer-prose--note">
-          Pullback ו-High Volume <strong>לא</strong> נכנסים לרשימות האלה בכוונה — ארכיטיפ מסחר אחר
- (קנייה בירידה / הקשר נפח). הם מופיעים בדוח הטלגרם ובלשונית סיגנלים.
+          תיקון במגמת עלייה ונפח חריג <strong>לא</strong> נכנסים לרשימות האלה בכוונה — ארכיטיפ מסחר אחר
+ (קנייה בירידה / הקשר נפח). הם מופיעים בדוח הטלגרם ובמסך האיתותים.
         </p>
 
-        <h3 class="explainer-h3">⏱️ קצב העדכון</h3>
+        <h3 class="explainer-h3">קצב העדכון</h3>
         <p class="explainer-prose">
           אחרי <strong>כל סריקת Gondar מוצלחת</strong> (20:15 UTC, ושוב 23:45 UTC לסגירות המתוקנות,
           ימים ב׳–ו׳) רץ אוטומטית ה-tv-sync: מוריד את קובץ היעד מהארטיפקט של הסריקה, מסנכרן אותו
-          לתוך TradingView, ושומר snapshot ל-<code>results/tv-state.json</code>. הלשונית הזאת קוראת
-          בדיוק את הקובץ הזה (מטמון 5 דקות), ולכן "עודכן לאחרונה" בכותרת = <strong>הסנכרון האחרון
+          לתוך TradingView, ושומר את המצב במסד הנתונים. המסך הזה קורא
+          משם, ולכן "סונכרנו לאחרונה" בראש המסך = <strong>הסנכרון האחרון
           שהצליח</strong>. אם התאריך שם ישן ביומיים — הסנכרון נכשל, לא השוק נרדם.
         </p>
 
-        <h3 class="explainer-h3"><span class="material-symbols-outlined" aria-hidden="true">cleaning_services</span>מה מוריד מנייה מהרשימה</h3>
+        <h3 class="explainer-h3"><span class="material-symbols-outlined" aria-hidden="true">cleaning_services</span>מה מוריד מניה מהרשימה</h3>
         <p class="explainer-prose">
-          זו הנקודה החשובה: הסנכרון הוא <strong>מצטבר (additive)</strong>. מנייה <em>לא</em> יורדת
+          זו הנקודה החשובה: הסנכרון הוא <strong>מצטבר (additive)</strong>. מניה <em>לא</em> יורדת
           מהרשימה רק בגלל שהיום היא לא נדלקה מחדש. יש בדיוק <strong>שני</strong> מסלולי הסרה:
         </p>
         <div class="explainer-score-grid">
           <div class="explainer-score-item explainer-score-item--neg">
             <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">hourglass_empty</span>גיזום ותק — 14 יום</span>
-            <span class="explainer-score-detail">אם הראדאר לא סימן את המנייה שוב <strong>לאותה רשימה</strong> במשך 14 יום, הסנכרון הבא מסיר אותה.</span>
+            <span class="explainer-score-detail">אם הרדאר לא סימן את המניה שוב <strong>לאותה רשימה</strong> במשך 14 יום, הסנכרון הבא מסיר אותה.</span>
           </div>
           <div class="explainer-score-item explainer-score-item--neg">
             <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">healing</span>גיזום בריאות — שבירה של ‎8%‎</span>
-            <span class="explainer-score-detail">בדיקת הבריאות רצה אוטומטית לפני כל סנכרון, מסמנת מנייה שירדה ‎≥8%‎ מתחת למחיר האיתות, והסנכרון מסיר אותה באותה ריצה — אלא אם הראדאר סימן אותה מחדש באותו יום. פעם אחת למנייה. <strong>פעיל מ-2026-07-27</strong> (עד אז המנגנון היה מתועד אבל לא רץ בפועל).</span>
+            <span class="explainer-score-detail">בדיקת הבריאות רצה אוטומטית לפני כל סנכרון, מסמנת מניה שירדה ‎≥8%‎ מתחת למחיר האיתות, והסנכרון מסיר אותה באותה ריצה — אלא אם הרדאר סימן אותה מחדש באותו יום. פעם אחת למניה. <strong>פעיל מ-2026-07-27</strong> (עד אז המנגנון היה מתועד אבל לא רץ בפועל).</span>
           </div>
         </div>
 
         <h3 class="explainer-h3"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>איך לקרוא את הטבלה</h3>
         <p class="explainer-prose">
-          העמודה <strong>"איתות ראשון"</strong> היא תאריך הסריקה שבה המנייה נכנסה לרשימה —
-          <strong>לא חותמת רעננות</strong>. מנייה עם תאריך מלפני שבוע נמצאת שם כי היא עדיין לא
+          העמודה <strong>"איתות ראשון"</strong> היא תאריך הסריקה שבה המניה נכנסה לרשימה —
+          <strong>לא חותמת רעננות</strong>. מניה עם תאריך מלפני שבוע נמצאת שם כי היא עדיין לא
           התיישנה 14 יום ולא נשברה ב-8% — לא בהכרח כי היא בפריצה עכשיו. התאריך גם נשמר בין ריצות:
-          מנייה שהוסרה וחזרה מקבלת תאריך חדש, מיום החזרה.
+          מניה שהוסרה וחזרה מקבלת תאריך חדש, מיום החזרה.
         </p>
         <p class="explainer-prose">
           לכן הטבלה מוסיפה שתי עמודות שעונות על "ומה המצב <em>עכשיו</em>":
           <strong>ימים ברשימה</strong> (ותק מאז האיתות הראשון — ב-14 יום בלי איתות חדש היא נגזמת),
-          ו<strong>סטטוס</strong> מול הסריקה האחרונה:
+          ו<strong>המצב בסריקה</strong> האחרונה:
         </p>
         <div class="explainer-score-grid">
           <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>נדלק היום</span>
-            <span class="explainer-score-detail">הראדאר סימן את המנייה שוב בסריקה האחרונה — לצד התווית מופיע הסיגנל שבגללו. שים לב שהוא לא בהכרח אותו סיגנל שהכניס אותה לרשימה.</span>
+            <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>איתות חדש</span>
+            <span class="explainer-score-detail">הרדאר סימן את המניה שוב בסריקה האחרונה — לצד התווית מופיע האיתות שבגללו. שים לב שהוא לא בהכרח אותו איתות שהכניס אותה לרשימה.</span>
           </div>
           <div class="explainer-score-item explainer-score-item--neg">
-            <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">radio_button_unchecked</span>ותק בלבד</span>
-            <span class="explainer-score-detail">המנייה ברשימה כי היא עוד לא התיישנה ולא נשברה — <strong>לא</strong> כי היא נדלקה היום. זו בדיוק ההתרעה מלפני שבועיים שכבר לא בהכרח רלוונטית.</span>
+            <span class="explainer-score-label"><span class="material-symbols-outlined" aria-hidden="true">radio_button_unchecked</span>אין איתות חדש</span>
+            <span class="explainer-score-detail">המניה ברשימה כי היא עוד לא התיישנה ולא נשברה — <strong>לא</strong> כי היא נדלקה היום. זו בדיוק ההתרעה מלפני שבועיים שכבר לא בהכרח רלוונטית.</span>
           </div>
         </div>
         <p class="explainer-prose explainer-prose--note">
@@ -388,82 +243,22 @@
         </p>
       </section>
       </details>
+      </div>
+    </div>
 
-      <div id="watchlist-sections"><!-- injected by JS: one table per watchlist --></div>
-    </article>
-  </div><!-- /view-watchlist -->
-
-  <!-- ════════════════════════════════════════
-       HOW IT WORKS VIEW
-  ════════════════════════════════════════ -->
-  <!-- ════════════════════════════════════════
-       WEEKLY BASE SCAN (own method, own tables)
-  ════════════════════════════════════════ -->
-  <div id="view-bases" role="tabpanel" aria-labelledby="tab-bases" hidden>
-    <div id="bases-root"></div>
-  </div>
-
+    <!-- How it works -->
   <div id="view-explainer" role="tabpanel" aria-labelledby="tab-explainer" hidden>
     <article class="explainer" aria-label="איך זה עובד">
 
-      <header class="explainer-hero">
-        <h1 class="explainer-title">איך Gondar עובד?</h1>
- <p class="explainer-subtitle">מקור הדאטה, הלוגיקה מאחורי כל סיגנל, שכבות ה-Setup, עמודת ה-RS, הציון, — הכל כאן. מחזור החיים של רשימות ה-TradingView מתועד בלשונית Watchlist. עודכן 2026-10-06.</p>
-      </header>
+      <p class="explainer-subtitle">מאיפה הנתונים, מה אומר כל איתות, מה זה חוזק מול השוק ואיך נבנה הציון. איך הרשימות בטריידינג-וויו מתעדכנות: בתחתית מסך הרשימות.</p>
 
-      <!-- Open items — deliberately first: these are the things that need a human
-           decision later, and they are easy to forget once they scroll away. -->
-      <section class="explainer-section" aria-labelledby="ex-open">
-        <h2 class="explainer-h2" id="ex-open"><span class="material-symbols-outlined" aria-hidden="true">push_pin</span>פתוח לבדיקה בהמשך</h2>
-        <p class="explainer-prose">
-          דברים שנשארו במכוון פתוחים — לא באגים, אלא החלטות שדורשות עוד דאטה או עוד זמן.
-          מה שיש לו בדיקה אוטומטית מסומן; השאר תלוי בך. עודכן 2026-08-25.
-        </p>
-
-        <!-- Second block: operational/infra open items from the two-radar review
-             (2026-07-27). Kept inside the same section on purpose — two competing
-             "open items" panels is how a follow-up list starts getting ignored. -->
-        <h3 class="explainer-h3"><span class="material-symbols-outlined" aria-hidden="true">explore</span>ומהצד התפעולי — מה שנשאר פתוח מסקירת שני הראדארים</h3>
-        <p class="explainer-prose">
-          לא מדדים אלא תשתית: מה שנבדק, מה שתוקן, ומה שעדיין לא נסגר.
-          מקור מלא: <code>cabinet/outputs/2026-07-26-two-radar-improvement.md</code>.
-        </p>
+      <section class="explainer-section" aria-labelledby="ex-names">
+        <h2 class="explainer-h2" id="ex-names"><span class="material-symbols-outlined" aria-hidden="true">translate</span>שם אחד לכל דבר</h2>
+        <p class="explainer-prose">באתר מופיע השם בעברית. בקוד, בטלגרם ובמחקרים שבהמשך הדף מופיע השם באנגלית. הנה ההתאמה:</p>
         <div class="explainer-table-wrap">
           <table class="explainer-table">
-            <caption>פתוח מהסקירה התפעולית — מה, למה חשוב, ואיך בודקים</caption>
-            <thead>
-              <tr><th>מה</th><th>למה זה משנה</th><th>איך בודקים</th></tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>✅ השוואת Smart מול Gondar — נמדדה 2026-08-15</strong></td>
-                <td>על 252 ימי מסחר (אחרי כל שינויי הקריטריונים): Smart מדייק יותר לאירוע — ‎44%‎ win
-                  (פסגת 21 יום ≥ ‎+10%‎) וחציון פסגה ‎+8.5%‎ על 1,426 אירועים, מול ‎35%‎ ו-‎+6.1%‎
-                  ל-Gondar על 3,882. החפיפה זעירה (Jaccard ‎8%‎) — שני זרמים שונים, לא כפילות;
-                  הסכמה של שניהם (‎43.8%‎) לא משפרת את Smart לבדו.</td>
-                <td><code>results/compare-radars-6mo-2026-08-15.json</code> (ענף <code>main</code>, לוקאלי);
-                  שחזור: שתי הרצות reconstruct ואז <code>compare-radars-6mo.ts</code>.</td>
-              </tr>
-              <tr>
-                <td><strong>גיזום ה-8% עוד לא רץ באמת</strong></td>
-                <td>המנגנון פעיל מ-2026-07-27, אבל מאז אף מנייה לא נשברה — מסלול ההסרה עדיין לא הופעל בפרודקשן, רק בבדיקה מקומית.</td>
- <td>בדוח הבריאות היומי בטלגרם: כשתופיע מנייה תחת " נשברו", לוודא שירדה מהרשימה בסנכרון של אותו יום.</td>
-              </tr>
-            <tr>
-                <td><strong>שומר ה-drift רץ רק מצד main</strong></td>
-                <td>הבדיקה שמוודאת ש-16 הקבצים המשותפים זהים בין הענפים לא מופעלת ב-push ל-<code>stable</code> — הקובץ קיים רק ב-main.</td>
-                <td>הכיסוי עקיף: ל-main נכנס commit כמעט כל יום וכל אחד בודק מחדש את שני הענפים. אם main ישקוט לאורך זמן — לשקול להעתיק את ה-workflow.</td>
-              </tr>
-              <tr>
-                <td><strong>✅ תוכנית מאי — נסגרה 2026-08-25</strong></td>
-                <td>כל 49 התיבות אומתו מול הקוד: <strong>27 נשלחו</strong> (כולל skill ו-agent שחיים ונטענים),
-                  <strong>21 נדחו/התייתרו</strong> (שער industry ושער climax נדחו בבקטסט — לא לפתוח מחדש;
-                  ה-composite הפונדמנטלי בוטל — לא ניתן למדידה). נותרה תיבה פתוחה אחת, דחויה במכוון:
-                  aiCommentary על התראות graduation (דורש <code>ANTHROPIC_API_KEY</code> + עלות).</td>
-                <td><code>docs/plans/svr-improvement-2026-05.md</code> (ענף <code>main</code>) — בלוק הסגירה
-                  בראש הקובץ מפרט הכל.</td>
-              </tr>
-            </tbody>
+            <thead><tr><th scope="col">באתר</th><th scope="col">בקוד ובמחקרים</th></tr></thead>
+            <tbody id="names-body"></tbody>
           </table>
         </div>
       </section>
@@ -473,34 +268,34 @@
         <h2 class="explainer-h2" id="ex-pipeline"><span class="material-symbols-outlined" aria-hidden="true">sync</span>מקור הדאטה והצינור</h2>
         <p class="explainer-prose">
           <strong>Yahoo Finance</strong> (נרות יומיים) ← <strong>GitHub Actions</strong> מריץ את ה-Gondar כל יום מסחר
-          ← כותב את הסיגנלים ל-<strong>Cloudflare D1</strong> ← הדאשבורד קורא משם בזמן אמת.
+          ← כותב את האיתותים ל-<strong>Cloudflare D1</strong> ← הדשבורד קורא משם בזמן אמת.
         </p>
       </section>
 
       <!-- Signals -->
       <section class="explainer-section" aria-labelledby="ex-signals">
-        <h2 class="explainer-h2" id="ex-signals"><span class="material-symbols-outlined" aria-hidden="true">radar</span>הסיגנלים</h2>
+        <h2 class="explainer-h2" id="ex-signals"><span class="material-symbols-outlined" aria-hidden="true">radar</span>האיתותים</h2>
         <p class="explainer-prose">
-          <strong>הצבע בטבלה = איכות נמדדת, לא קטגוריה</strong> (מ-2026-08-03). האייקון אומר
-          <em>איזה</em> סיגנל זה, הצבע אומר <em>כמה הוא שווה</em> לפי הבקטסט. לכן Breakout אפור
-          ולא ירוק — הקופי שלו עצמו אומר "edge שלילי, מתחת ל-baseline".
+          <strong>הנקודה שליד שם האיתות = איכות נמדדת</strong> (מ-2026-08-03). השם אומר <em>איזה</em> איתות זה,
+          הנקודה אומרת <em>כמה הוא שווה</em> לפי הבדיקה על נתוני עבר. לכן הנקודה של פריצה ריקה ולא ירוקה:
+          בבדיקה היא הניבה פחות מיום אקראי.
         </p>
         <div class="explainer-score-grid">
-          <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label"><span class="badge badge--strong">ירוק</span> — שכבה חזקה</span>
-            <span class="explainer-score-detail">Pullback · Stairstep · Stage 2 Full / Close / Recovery — כל אלה מנצחים את ה-baseline במחקר השנתיים.</span>
+          <div class="explainer-score-item">
+            <span class="explainer-score-label"><span class="badge badge--strong">ירוקה</span>: חזק</span>
+            <span class="explainer-score-detail">תיקון במגמת עלייה, עלייה מדורגת, כל התנאים מתקיימים, כמעט כל התנאים ויציאה מירידה. כולם ניצחו את היום האקראי במחקר של שנתיים.</span>
           </div>
           <div class="explainer-score-item">
-            <span class="explainer-score-label"><span class="badge badge--moderate">כתום</span> — הקשר בלבד</span>
-            <span class="explainer-score-detail">High Volume — "משהו קורה", בלי טענה מבוססת לכיוון.</span>
-          </div>
-          <div class="explainer-score-item explainer-score-item--neg">
-            <span class="explainer-score-label"><span class="badge badge--weak">אפור מתאר</span> — edge שלילי</span>
-            <span class="explainer-score-detail">Breakout — מתחת ל-baseline, משקל נמוך בציון. לא אדום כי הוא לא מזיק, פשוט לא מוסיף.</span>
+            <span class="explainer-score-label"><span class="badge badge--moderate">כתומה</span>: הקשר בלבד</span>
+            <span class="explainer-score-detail">נפח חריג. "משהו קורה", בלי טענה מבוססת לכיוון.</span>
           </div>
           <div class="explainer-score-item">
-            <span class="explainer-score-label"><span class="badge badge--low">דהוי</span> — רשימת מעקב</span>
-            <span class="explainer-score-detail">Near-* — מוסתר כברירת מחדל, למעקב ולא לפעולה.</span>
+            <span class="explainer-score-label"><span class="badge badge--weak">ריקה</span>: פחות מיום אקראי</span>
+            <span class="explainer-score-detail">פריצה. מקבלת משקל נמוך בציון. לא אדומה, כי היא לא מזיקה, פשוט לא מוסיפה.</span>
+          </div>
+          <div class="explainer-score-item">
+            <span class="explainer-score-label"><span class="badge badge--low">אפורה</span>: עוד לא איתות</span>
+            <span class="explainer-score-detail">המניות שקרובות לאיתות. מוסתרות כברירת מחדל, למעקב ולא לפעולה.</span>
           </div>
         </div>
         <div class="explainer-cards">
@@ -508,11 +303,11 @@
           <div class="explainer-card explainer-card--strong">
             <div class="explainer-card-head">
               <span class="explainer-card-icon material-symbols-outlined" aria-hidden="true">trending_down</span>
-              <h3 class="explainer-card-title">Pullback — הסיגנל המרכזי</h3>
-              <span class="explainer-card-badge">Alpha</span>
+              <h3 class="explainer-card-title">תיקון במגמת עלייה <small dir="ltr">Pullback</small></h3>
+              <span class="explainer-card-badge">האיתות המרכזי</span>
             </div>
             <p class="explainer-card-body">
-              מנייה שירדה <strong>15–25%</strong> מהשיא אך נשארה במגמת-עלייה, ועברה את "שער מוביל המומנטום":
+              מניה שירדה <strong>15–25%</strong> מהשיא אך נשארה במגמת-עלייה, ועברה את "שער מוביל המומנטום":
             </p>
             <ul class="explainer-card-list">
               <li><strong>Stage 2</strong> — מחיר &gt; SMA50 &gt; SMA200</li>
@@ -520,14 +315,14 @@
               <li><strong>RVOL</strong> מעל 1.2</li>
             </ul>
             <p class="explainer-card-note">כלומר: מוביל שוק שנח לרגע. ~2–10 ביום.</p>
-            <p class="explainer-card-body"><strong>עמודת שלב</strong> — שלב ויינשטיין מקורב: 1 בסיס, 2 עלייה, 3 ראש שוק, 4 ירידה (לא אות קנייה). תצוגה בלבד, לא משפיע על הניקוד.</p>
-            <p class="explainer-card-body"><strong>עמודת תגיות</strong> — חזרה או שבירה של ממוצע 21/50 במחזור של פי 1.3 לפחות; כיס פיבוט (יום עלייה עם מחזור גדול מכל יום ירידה ב-10 הימים הקודמים); הפצה ליד השיא (5 ימי ירידה במחזור עולה מתוך 25, עד 10% מתחת לשיא). תצוגה בלבד.</p>
+            <p class="explainer-card-body"><strong>מגמה שבועית</strong> — שלב ויינשטיין מקורב: 1 בסיס, 2 עלייה, 3 ראש שוק, 4 ירידה (לא אות קנייה). תצוגה בלבד, לא משפיע על הניקוד.</p>
+            <p class="explainer-card-body"><strong>השורה הקטנה מתחת לאיתות</strong> — חזרה או שבירה של ממוצע 21/50 במחזור של פי 1.3 לפחות; יום קנייה חזק, Pocket Pivot (יום עלייה עם מחזור גדול מכל יום ירידה ב-10 הימים הקודמים); מכירות ליד השיא (5 ימי ירידה במחזור עולה מתוך 25, עד 10% מתחת לשיא). תצוגה בלבד.</p>
           </div>
 
           <div class="explainer-card explainer-card--moderate">
             <div class="explainer-card-head">
               <span class="explainer-card-icon material-symbols-outlined" aria-hidden="true">local_fire_department</span>
-              <h3 class="explainer-card-title">High Volume</h3>
+              <h3 class="explainer-card-title">נפח חריג <small dir="ltr">High Volume</small></h3>
             </div>
             <p class="explainer-card-body">
               מחזור חריג: <strong>RVOL ≥ 3</strong>, קיצוני <strong>≥ 5</strong>.
@@ -538,11 +333,11 @@
           <div class="explainer-card explainer-card--weak">
             <div class="explainer-card-head">
               <span class="explainer-card-icon material-symbols-outlined" aria-hidden="true">trending_up</span>
-              <h3 class="explainer-card-title">Breakout</h3>
-              <span class="explainer-card-badge explainer-card-badge--warn">Edge שלילי</span>
+              <h3 class="explainer-card-title">פריצה <small dir="ltr">Breakout</small></h3>
+              <span class="explainer-card-badge explainer-card-badge--warn">פחות מיום אקראי</span>
             </div>
             <p class="explainer-card-body">
-              פריצת בסיס. במחקר הגיבוי, לסיגנל זה יש <strong>edge שלילי</strong> — תשואה מתחת ל-baseline,
+              פריצת בסיס. במחקר הגיבוי, לאיתות זה יש <strong>edge שלילי</strong> — תשואה מתחת ל-baseline,
               וכמעט אף פעם לא מהלך גדול. מוצג במשקל נמוך בציון.
             </p>
           </div>
@@ -550,7 +345,7 @@
           <div class="explainer-card explainer-card--strong">
             <div class="explainer-card-head">
               <span class="explainer-card-icon material-symbols-outlined" aria-hidden="true">stairs</span>
-              <h3 class="explainer-card-title">Stairstep — הזוחל השקט</h3>
+              <h3 class="explainer-card-title">עלייה מדורגת <small dir="ltr">Stairstep</small></h3>
             </div>
             <p class="explainer-card-body">
               מגמה מתמשכת <strong>בלי</strong> ווליום דרמטי: Stage 2, מומנטום 3 חודשים ≥ +30%,
@@ -562,12 +357,12 @@
           <div class="explainer-card explainer-card--low">
             <div class="explainer-card-head">
               <span class="explainer-card-icon material-symbols-outlined" aria-hidden="true">hourglass_empty</span>
-              <h3 class="explainer-card-title">Near — רשימת מעקב שקטה</h3>
+              <h3 class="explainer-card-title">קרובות לאיתות <small dir="ltr">Near</small></h3>
             </div>
             <p class="explainer-card-body">
-              כמעט-סיגנל: המנייה קרובה לסף אך לא עברה אותו עדיין.
-              <strong>מוסתר כברירת מחדל</strong> — פחות actionable, נועד למעקב בלבד.
-              ניתן להציג דרך הצ'קבוקס בסרגל הסינון.
+              כמעט-איתות: המניה קרובה לסף אך לא עברה אותו עדיין.
+              <strong>מוסתר כברירת מחדל</strong> — נועד למעקב בלבד.
+              מציגים בכפתור שמתחת לטבלה, או ב"עוד סינון".
             </p>
           </div>
 
@@ -578,7 +373,7 @@
       <section class="explainer-section" aria-labelledby="ex-setup">
         <h2 class="explainer-h2" id="ex-setup"><span class="material-symbols-outlined" aria-hidden="true">gps_fixed</span>שכבות ה-Smart Setup</h2>
         <p class="explainer-prose">
-          לצד סיגנלי ה-Gondar, הדשבורד מציג את איתותי ה-<strong>Momentum Setup</strong> של ה-Smart Radar —
+          לצד איתותי ה-Gondar, הדשבורד מציג את איתותי ה-<strong>Momentum Setup</strong> של ה-Smart Radar —
           אחרי חבילת החידוד של יולי 2026 (replay של שנתיים, 599 מניות): <strong>שער מומנטום</strong>
           (תשואת 3 חודשים ≥ +20%) הפך תנאי חובה, אחרי שהתגלה שבלעדיו ה-Setup לא הוסיף כלום מעל ה-baseline.
         </p>
@@ -587,7 +382,7 @@
           <div class="explainer-card explainer-card--strong">
             <div class="explainer-card-head">
               <span class="explainer-card-icon material-symbols-outlined" aria-hidden="true">gps_fixed</span>
-              <h3 class="explainer-card-title">Stage 2 Full</h3>
+              <h3 class="explainer-card-title">כל התנאים מתקיימים <small dir="ltr">Stage 2 Full</small></h3>
               <span class="explainer-card-badge">החזק ביותר</span>
             </div>
             <p class="explainer-card-body">
@@ -600,7 +395,7 @@
           <div class="explainer-card explainer-card--strong">
             <div class="explainer-card-head">
               <span class="explainer-card-icon material-symbols-outlined" aria-hidden="true">visibility</span>
-              <h3 class="explainer-card-title">Stage 2 Close</h3>
+              <h3 class="explainer-card-title">כמעט כל התנאים <small dir="ltr">Stage 2 Close</small></h3>
             </div>
             <p class="explainer-card-body">
               RVOL ≥ 1.5 + שער מומנטום + מחיר בטווח 2% מהשיא השנתי.
@@ -613,7 +408,7 @@
           <div class="explainer-card explainer-card--strong">
             <div class="explainer-card-head">
               <span class="explainer-card-icon material-symbols-outlined" aria-hidden="true">rocket_launch</span>
-              <h3 class="explainer-card-title">Setup Recovery</h3>
+              <h3 class="explainer-card-title">יציאה מירידה <small dir="ltr">Setup Recovery</small></h3>
             </div>
             <p class="explainer-card-body">
               יציאה משוק דובי לפני שה-SMA200 הספיק להתהפך: מעל SMA50 עולה, פורץ שיא שנתי,
@@ -631,18 +426,18 @@
 
       <!-- RS -->
       <section class="explainer-section" aria-labelledby="ex-rs">
-        <h2 class="explainer-h2" id="ex-rs"><span class="material-symbols-outlined" aria-hidden="true">fitness_center</span>עמודת RS — עוצמה יחסית</h2>
+        <h2 class="explainer-h2" id="ex-rs"><span class="material-symbols-outlined" aria-hidden="true">fitness_center</span>חוזק מול השוק (RS)</h2>
         <p class="explainer-prose">
-          <strong>RS Percentile</strong> = תשואת 3 החודשים של המנייה מעל SPY, מדורגת מול כל שאר
+          <strong>RS Percentile</strong> = תשואת 3 החודשים של המניה מעל SPY, מדורגת מול כל שאר
           המניות ברדאר באותו יום (0–100). זהו המדד היחיד ששרד את מחקר הציונים על שנתיים
  (10,736 אפיזודות): <strong>RS ‏90–100 → ‏75% הצלחה, חציון +17.9%</strong> מול
           68% / +8.3% ב-RS ‏50–69 — והוא עבד גם בשנה השורית וגם בשנה המדשדשת.
           97% ממניות ה-+100% הגיעו ל-RS ≥ 80 כבר באפיזודה השנייה שלהן.
         </p>
         <p class="explainer-prose">
-          <strong>RS ≥ 95 (דגל כפול, וכרטיס "RS≥95"):</strong> בבדיקת 3 שנים (2023–2026) כמעט כל היתרון
+          <strong>RS ≥ 95 (שתי להבות בטבלה):</strong> בבדיקת 3 שנים (2023–2026) כמעט כל היתרון
           יושב בקצה העליון — RS ≥ 95 ניצח את הרשימה ב-97% מחודשי הכניסה ב-126 יום קדימה,
-          בעוד RS ‏80–89 כמעט שטוח ו-90–94 חלש בהרבה. אותו כיוון נשמר בתוך שורות הסיגנל של הדשבורד.
+          בעוד RS ‏80–89 כמעט שטוח ו-90–94 חלש בהרבה. אותו כיוון נשמר בתוך שורות האיתות של הדשבורד.
           <strong>זה לא איתות כניסה בפני עצמו:</strong> ביוני 2026 זו הייתה השכבה שנפגעה הכי חזק (בערך
           −15 נקודות אחוז מול הרשימה ב-21 יום). המדגם הוא משטר מומנטום
           אחד, והרשימה עצמה מוטית (נכנסו אליה מניות אחרי שעלו) — הכיוון חזק, הגודל מנופח.
@@ -656,9 +451,9 @@
 
       <!-- Score vs RS — the practical "which column do I read" answer -->
       <section class="explainer-section" aria-labelledby="ex-which">
-        <h2 class="explainer-h2" id="ex-which"><span class="material-symbols-outlined" aria-hidden="true">compare_arrows</span>Score או RS — במה להסתכל?</h2>
+        <h2 class="explainer-h2" id="ex-which"><span class="material-symbols-outlined" aria-hidden="true">compare_arrows</span>ציון או חוזק: במה להסתכל?</h2>
         <p class="explainer-prose">
-          <strong>התשובה הקצרה: RS, לא Score</strong> — אבל רק כדי לדרג <em>בתוך</em> שכבת סיגנל. אף אחד מהשניים אינו טריגר קנייה בפני עצמו.
+          <strong>התשובה הקצרה: חוזק (RS), לא ציון (Score)</strong> — אבל רק כדי לדרג <em>בתוך</em> שכבת איתות. אף אחד מהשניים אינו טריגר קנייה בפני עצמו.
         </p>
 
         <h3 class="explainer-h3">מה אומר המחקר ההיסטורי (שנתיים, 10,736 אפיזודות)</h3>
@@ -692,7 +487,7 @@
 
         <h3 class="explainer-h3">ומה קרה בפועל בדאטה החי (יוני–אוגוסט 2026)</h3>
         <p class="explainer-prose">
-          נבדקו <strong>539 שורות סיגנל</strong> מ-8 ימי מסחר מלאים (2026-06-08 עד 06-17) מול
+          נבדקו <strong>539 שורות איתות</strong> מ-8 ימי מסחר מלאים (2026-06-08 עד 06-17) מול
           מחירי Yahoo אמיתיים, בתשואה של 21 ו-35 ימי מסחר קדימה, <strong>בניכוי QQQ</strong>.
           התוצאה מפתיעה וחשובה:
         </p>
@@ -717,9 +512,8 @@
           המומנטום, ובהתפרקות מומנטום הם בהגדרה נופלים הכי חזק.
         </p>
         <p class="explainer-prose explainer-prose--note">
-          <strong>כלל העבודה שנגזר מזה:</strong> קודם מסתכלים על <strong>שכבת הסיגנל</strong> (מה הארכיטיפ), ורק אז על
-          <strong>RS</strong> כדי לדרג בתוך השכבה. ה-Score נשאר שימושי כמיון ברירת-מחדל של
-          הטבלה, אבל הוא <em>לא</em> העמודה שמפרידה בין מנצח למפסיד — לא בשנתיים ההיסטוריות
+          <strong>כלל העבודה שנגזר מזה:</strong> קודם מסתכלים על <strong>שכבת האיתות</strong> (מה הארכיטיפ), ורק אז על
+          <strong>RS</strong> כדי לדרג בתוך השכבה. הציון (Score) נשאר כסיכום מהיר, אבל הוא <em>לא</em> העמודה שמפרידה בין מנצח למפסיד — לא בשנתיים ההיסטוריות
           ולא בדאטה החי.
         </p>
         <p class="explainer-prose explainer-prose--note">
@@ -731,7 +525,7 @@
 
       <!-- Score -->
       <section class="explainer-section" aria-labelledby="ex-score">
-        <h2 class="explainer-h2" id="ex-score"><span class="material-symbols-outlined" aria-hidden="true">gps_fixed</span>ציון ה-Confluence</h2>
+        <h2 class="explainer-h2" id="ex-score"><span class="material-symbols-outlined" aria-hidden="true">gps_fixed</span>הציון</h2>
         <p class="explainer-prose">
           הציון מורכב ממספר רכיבים — <strong>לחיצה על כל שורה בטבלה פותחת פירוק מלא של הציון
           רכיב-רכיב</strong>. נבדק על שנת replay מלאה (3,763 אפיזודות): מדרגה אמיתית —
@@ -739,16 +533,16 @@
         </p>
         <div class="explainer-score-grid">
           <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">בסיס לפי סיגנל</span>
-            <span class="explainer-score-detail">Stage 2 Full 60 · Recovery 55 · Pullback 50 · Stairstep 42 · Stage 2 Close 40 · High Vol 30 · Breakout 12</span>
+            <span class="explainer-score-label">בסיס לפי האיתות</span>
+            <span class="explainer-score-detail">כל התנאים מתקיימים 60 · יציאה מירידה 55 · תיקון במגמת עלייה 50 · עלייה מדורגת 42 · כמעט כל התנאים 40 · נפח חריג 30 · פריצה 12</span>
           </div>
           <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">נפח + Stage 2 + קרבה לפיבוט</span>
-            <span class="explainer-score-detail">בונוסים לאיכות הסיגנל</span>
+            <span class="explainer-score-label">נפח, מגמת עלייה וקרבה לרמת הפריצה</span>
+            <span class="explainer-score-detail">בונוסים לאיכות האיתות</span>
           </div>
           <div class="explainer-score-item explainer-score-item--pos">
-            <span class="explainer-score-label">בונוס Confluence</span>
-            <span class="explainer-score-detail">+12 לכל סיגנל נוסף. מנייה שעלתה בשני המנועים (Lean ו-Setup) מקבלת את הציון הגבוה מהשניים ועוד 12</span>
+            <span class="explainer-score-label">כמה איתותים יחד</span>
+            <span class="explainer-score-detail">+12 לכל איתות נוסף. מניה שעלתה בשני המנועים (Lean ו-Setup) מקבלת את הציון הגבוה מהשניים ועוד 12</span>
           </div>
           <div class="explainer-score-item explainer-score-item--neg">
             <span class="explainer-score-label">ענישה</span>
@@ -764,22 +558,22 @@
           <div class="explainer-insight-card">
             <span class="explainer-insight-icon material-symbols-outlined" aria-hidden="true">school</span>
             <div>
-              <strong>Graduation</strong>
-              <p>מנייה שעברה מ"כמעט-סיגנל" לסיגנל אמיתי ביום הבא — הקוהורט האיכותי. גבול זהב בטבלה.</p>
+              <strong>בוגרות</strong>
+              <p>מניה שעברה מהסריקה הקודמת לפריצה, נפח חריג או תיקון — הקבוצה האיכותית. בטבלה מופיע "בסריקה הקודמת:" עם האיתות הקודם.</p>
             </div>
           </div>
           <div class="explainer-insight-card">
             <span class="explainer-insight-icon material-symbols-outlined" aria-hidden="true">calendar_month</span>
             <div>
-              <strong>Streak</strong>
-              <p>כמה ימים ברצף המנייה מופיעה על הראדאר — מנייה עקבית היא סיגנל בפני עצמו.</p>
+              <strong>ימים ברצף</strong>
+              <p>כמה ימים ברצף המניה מופיעה על הרדאר — מניה עקבית היא איתות בפני עצמו.</p>
             </div>
           </div>
           <div class="explainer-insight-card">
             <span class="explainer-insight-icon material-symbols-outlined" aria-hidden="true">trending_up</span>
             <div>
-              <strong>Score Momentum</strong>
-              <p>שינוי הציון מול אתמול (▲/▼). מנייה שציונה עולה מיום ליום שווה תשומת-לב.</p>
+              <strong>שינוי בציון</strong>
+              <p>שינוי הציון מול אתמול (▲/▼). מניה שציונה עולה מיום ליום שווה תשומת-לב.</p>
             </div>
           </div>
         </div>
@@ -789,7 +583,7 @@
       <section class="explainer-section" aria-labelledby="ex-williamsr">
         <h2 class="explainer-h2" id="ex-williamsr"><span class="material-symbols-outlined" aria-hidden="true">trending_down</span>Williams %R — מד תזמון-שוק (SPY + QQQ שבועי)</h2>
         <p class="explainer-prose">
-          מדד ברמת <strong>השוק הרחב</strong> (לא ברמת מנייה) —
+          מדד ברמת <strong>השוק הרחב</strong> (לא ברמת מניה) —
           שכפול של אינדיקטור ששימש ב-<a href="https://x.com/TheRonnieVShow/status/2083202402186911864" target="_blank" rel="noopener">ציוץ של RonnieV</a>
           לזיהוי "פאניקה קיצונית" בשוק לפני שלושה תיקונים (Tariffgeddon 2025, Iran 2026,
           QQQ 2026). האינדיקטור: <strong>Williams %R</strong> (לארי ויליאמס, 1973) —
@@ -851,9 +645,9 @@
         </p>
         <p class="explainer-prose">
           <strong>מה זה לא:</strong> לא סף ולא אלרט שרץ במנוע — תצוגה בלבד. <strong>הקריאה העיקרית היא ברמת השוק</strong> (SPY ו-QQQ),
-          כי זה הרעיון המקורי של RonnieV. מ-2026-08 יש גם עמודת <code>W%R</code> בטבלה
+          כי זה הרעיון המקורי של RonnieV. מ-2026-08 יש גם עמודה "מיקום בטווח 14 יום" בטבלה (תחת "כל העמודות")
           לכל טיקר — היא נוסחה בחינם מסדרת ה-OHLC שהסורק כבר מושך, והיא הקשר נוסף
-          לשורה בודדת, לא סיגנל בפני עצמה ולא משהו שנבדק אחורה.
+          לשורה בודדת, לא איתות בפני עצמה ולא משהו שנבדק אחורה.
         </p>
       </section>
 
@@ -910,7 +704,7 @@
 
         <h3 class="explainer-h3"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>טבלת הסטטיסטיקות המלאה</h3>
         <p class="explainer-prose">
-          כל מדד נמדד באפיזודות (dedup 21 יום בין איתותים על אותה מנייה), חלון תשואה של 63 ימי מסחר
+          כל מדד נמדד באפיזודות (dedup 21 יום בין איתותים על אותה מניה), חלון תשואה של 63 ימי מסחר
           קדימה. Baseline = תשואת יום אקראי מאותה אוכלוסייה באותה תקופה — כך שה-lift אמין גם כשהמספרים
           האבסולוטיים מנופחים מהטיית שרידות של הווטצ'ליסט.
         </p>
@@ -1048,6 +842,8 @@
 
     </article>
   </div><!-- /view-explainer -->
+  </main>
+</div>
 
   <!-- ════════════════════════════════════════
        DEEP-DIVE PANEL
@@ -1058,7 +854,7 @@
     class="deepdive"
     hidden
     aria-modal="true"
-    aria-label="פרטי טיקר"
+    aria-label="פרטי מניה"
     role="dialog"
   >
     <div class="deepdive-inner" id="deepdive-inner"></div>
@@ -1080,9 +876,9 @@
     role="dialog"
   >
     <div class="chart-modal-inner">
-      <div class="chart-title-row">
-        <p class="chart-title" id="chart-modal-title"></p>
-        <button class="btn-close" id="btn-close-chart-modal" aria-label="סגור"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+      <div class="chart-modal-head">
+        <h2 id="chart-modal-title"></h2>
+        <button type="button" class="btn-close" id="btn-close-chart-modal" aria-label="סגירה"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
       </div>
       <div class="chart-modal-box">
         <canvas id="chart-modal-canvas"></canvas>
@@ -1091,6 +887,7 @@
   </div>
 
   <script src="subSector.js"></script>
+  <script src="candles.js"></script>
   <script src="signalChart.js"></script>
   <script src="bases.js"></script>
   <script src="app.js"></script>

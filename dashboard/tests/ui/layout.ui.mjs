@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { full } from './fixtures.mjs';
 
-const TABS = ['signals', 'watchlist', 'bases', 'explainer'];
+const TABS = ['signals', 'bases', 'market', 'watchlist', 'explainer'];
 const html = readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8');
 
 export default [
