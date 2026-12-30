@@ -1,6 +1,12 @@
 """Synthetic-data tests for the base scanner (no network)."""
+import io
+import json
+import sqlite3
+import urllib.error
+
 import numpy as np
 import pandas as pd
+import pytest
 
 import scan
 
@@ -133,6 +139,62 @@ def test_universe_skips_indices_and_duplicates(tmp_path):
     assert got == {"AAPL", "ENLT.TA"}
 
 
+def _daily_ending(last_day, last_volume):
+    idx = pd.date_range(end=last_day, periods=30, freq="D")
+    d = pd.DataFrame({"Open": 10.0, "High": 10.0, "Low": 10.0, "Close": 10.0, "Volume": 1000.0}, index=idx)
+    d.loc[d.index[-1], "Volume"] = last_volume
+    return d
+
+
+def test_short_session_is_kept_but_a_forming_or_empty_bar_is_dropped():
+    today = pd.Timestamp.now().normalize()
+    yesterday = today - pd.Timedelta(days=1)
+    assert scan.slice_asof(_daily_ending(yesterday, 200.0), yesterday).index[-1] == yesterday
+    assert scan.slice_asof(_daily_ending(today, 200.0), today).index[-1] == yesterday
+    assert scan.slice_asof(_daily_ending(yesterday, 0.0), yesterday).index[-1] < yesterday
+
+
+def _breakout_weeks_ago(weeks):
+    """Clears the pivot `weeks` weekly bars ago on 4x volume, then drifts up."""
+    closes = _flat_top(104.0) + [104.0 + i for i in range(1, weeks)]
+    d = _daily_from_weekly_closes(closes)
+    d.loc[d.index[-5 * weeks], "Volume"] = 4000.0
+    return scan.analyze_ticker("T", d, d.index[-1], [], "T", None)
+
+
+def test_only_a_breakout_inside_the_fresh_window_is_listed():
+    fresh = _breakout_weeks_ago(2)
+    assert fresh.bucket == "breakout" and fresh.breakout_vol_ratio == 4.0
+    assert _breakout_weeks_ago(3) is None
+    assert _breakout_weeks_ago(6) is None
+
+
+def test_ticker_without_recent_bars_is_missing_not_a_candidate(tmp_path, monkeypatch):
+    live = _daily_from_weekly_closes(_flat_top(104.0))
+    asof = live.index[-1]
+
+    def ending(days_before):
+        d = live.copy()
+        d.index = d.index - pd.Timedelta(days=days_before)
+        return d
+
+    data = {"LIVE": live, "HOLIDAY": ending(10), "HALTED": ending(11)}
+    monkeypatch.setattr(scan, "load_universe", lambda _: [{"ticker": t, "lists": [], "tv": t} for t in data])
+    monkeypatch.setattr(scan, "fetch_prices", lambda *a, **k: (dict(data), []))
+    monkeypatch.setattr(scan, "_download_one", lambda *a: None)
+    monkeypatch.setattr(scan, "fetch_names", lambda _: {})
+    monkeypatch.setattr(scan, "CHART_DIR", tmp_path)
+    monkeypatch.setattr(scan, "OUT_DIR", tmp_path)
+    out = tmp_path / "scan.json"
+    monkeypatch.setattr("sys.argv", ["scan.py", "--date", str(asof.date()), "--no-pdf", "--top-charts", "0",
+                                     "--json-out", str(out)])
+    scan.main()
+    got = json.loads(out.read_text(encoding="utf-8"))
+    assert {r["ticker"] for r in got["rows"]} == {"LIVE", "HOLIDAY"}
+    assert (got["coverage"]["fetched"], got["coverage"]["missing"]) == (2, 1)
+    assert "HALTED" in got["summary"][-1]
+
+
 def test_push_d1_statements_replace_the_scan_date_and_bind_every_column():
     import push_d1
 
@@ -145,14 +207,78 @@ def test_push_d1_statements_replace_the_scan_date_and_bind_every_column():
     }
     stmts = push_d1.build_statements(payload, "2026-12-05T18:00:00Z")
     sqls = [s for s, _ in stmts]
-    assert sqls[-1].startswith("INSERT INTO base_scan_meta")
-    assert sqls[-2].startswith("INSERT INTO base_scan_series")
-    assert any(q.startswith("INSERT INTO base_scan (") for q in sqls)
-    assert any(s == "DELETE FROM base_scan WHERE scan_date = ?" for s in sqls)
-    insert_sql, params = next((s, p) for s, p in stmts if s.startswith("INSERT INTO base_scan ("))
+    kinds = [s.split(" (")[0].split(" WHERE")[0] for s in sqls if s.startswith(("INSERT", "DELETE"))]
+    assert kinds == [
+        "INSERT OR REPLACE INTO base_scan", "INSERT OR REPLACE INTO base_scan_series",
+        "INSERT OR REPLACE INTO base_scan_meta", "DELETE FROM base_scan", "DELETE FROM base_scan_series",
+    ]
+    insert_sql, params = next((s, p) for s, p in stmts if s.startswith("INSERT OR REPLACE INTO base_scan ("))
     assert insert_sql.count("?") == len(params) == len(push_d1.ROW_COLS) + 2
     assert params[0] == "2026-12-05" and params[1] == "AAA" and params[-1] == "2026-12-05T18:00:00Z"
     assert all(len(p) <= 100 for _, p in stmts)
+
+
+def _push(monkeypatch, tmp_path, db, stamp_day, tickers, asof="2026-12-05", fail_at=None):
+    """Run push_d1.main() with the HTTP request answered by an in-memory SQLite database."""
+    import push_d1
+
+    payload = {
+        "asof": asof, "summary": [stamp_day],
+        "coverage": {"scanned": 10, "fetched": 9, "missing": 1, "base_near": 2},
+        "rows": [{"ticker": t, "bucket": "near"} for t in tickers],
+        "series": {t: {"d": [stamp_day]} for t in tickers},
+    }
+    f = tmp_path / "scan.json"
+    f.write_text(json.dumps(payload), encoding="utf-8")
+    inserts = 0
+
+    def answer(req, timeout):
+        nonlocal inserts
+        q = json.loads(req.data)
+        inserts += q["sql"].startswith("INSERT")
+        if inserts == fail_at:
+            raise urllib.error.URLError("stubbed failure")
+        db.execute(q["sql"], q["params"])
+        return io.BytesIO(b'{"success": true}')
+
+    class Clock:
+        @staticmethod
+        def now(_tz):
+            return pd.Timestamp(stamp_day)
+
+    monkeypatch.setattr(push_d1.urllib.request, "urlopen", answer)
+    monkeypatch.setattr(push_d1, "datetime", Clock)
+    for k in ("CF_API_TOKEN", "CF_ACCOUNT_ID", "D1_DATABASE_ID"):
+        monkeypatch.setenv(k, "stub")
+    monkeypatch.setattr("sys.argv", ["push_d1.py", str(f)])
+    return push_d1.main()
+
+
+def _tickers(db, table, asof="2026-12-05"):
+    return [r[0] for r in db.execute(f"SELECT ticker FROM {table} WHERE scan_date = ? ORDER BY ticker", [asof])]
+
+
+def test_push_d1_rerun_replaces_the_day_and_a_failed_rerun_loses_nothing(tmp_path, monkeypatch):
+    db = sqlite3.connect(":memory:")
+    _push(monkeypatch, tmp_path, db, "2026-11-28", ["OLD"], asof="2026-11-28")
+    _push(monkeypatch, tmp_path, db, "2026-12-05", ["AAA", "BBB"])
+
+    with pytest.raises(urllib.error.URLError):
+        _push(monkeypatch, tmp_path, db, "2026-12-06", ["AAA", "CCC"], fail_at=2)
+    assert _tickers(db, "base_scan") == _tickers(db, "base_scan_series") == ["AAA", "BBB"]
+    assert db.execute("SELECT COUNT(*) FROM base_scan_meta WHERE scan_date = '2026-12-05'").fetchone() == (1,)
+
+    _push(monkeypatch, tmp_path, db, "2026-12-07", ["AAA", "CCC"])
+    assert _tickers(db, "base_scan") == _tickers(db, "base_scan_series") == ["AAA", "CCC"]
+    assert db.execute("SELECT summary FROM base_scan_meta WHERE scan_date = '2026-12-05'").fetchall() == [('["2026-12-07"]',)]
+    assert _tickers(db, "base_scan", "2026-11-28") == _tickers(db, "base_scan_series", "2026-11-28") == ["OLD"]
+
+
+def test_push_d1_empty_scan_does_not_delete_stored_rows(tmp_path, monkeypatch):
+    db = sqlite3.connect(":memory:")
+    _push(monkeypatch, tmp_path, db, "2026-12-05", ["AAA"])
+    _push(monkeypatch, tmp_path, db, "2026-12-06", [])
+    assert _tickers(db, "base_scan") == _tickers(db, "base_scan_series") == ["AAA"]
 
 
 def _market(rally_pct, rally_vol=None, drop_to=88.0, vol=1000.0):
