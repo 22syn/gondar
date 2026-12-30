@@ -7,13 +7,29 @@ Automated stock volume monitoring. Finds unusual trading activity (RVOL), scores
 | Part | Where | When | Output |
 |------|-------|------|--------|
 | **Lean Radar** (daily scan) | `stable` branch: `src/lean.ts`, `src/lean/format.ts` | Mon–Fri 20:15 UTC, plus a 23:45 UTC settled-close refresh | Rows to the dashboard (D1). No Telegram report |
-| **Weekly Base Scan** | `main`: `scripts/base-scan/` | Saturday 17:00 UTC (19:00 Israel in winter, 20:00 in summer) | Hebrew PDF (workflow artifact, 30 days) + rows to the dashboard "בסיסים" tab |
+| **Weekly Base Scan** | `main`: `scripts/base-scan/` | Saturday 17:00 UTC (19:00 Israel in winter, 20:00 in summer) | Hebrew PDF (encrypted workflow artifact, 30 days) + rows to the dashboard "בסיסים" tab |
 | **TV Sync** | `scripts/sync-tv-watchlist.ts` | Tue–Sat 00:35 UTC, plus after the Lean run | TradingView watchlist sync; watchlist health report only when a stock is flagged |
 | **Weekly stats refresh** | `scripts/refresh-stats.ts` | Saturday 10:00 UTC | `results/ticker-outcomes.json`, `results/sector-outcomes.json` (committed) |
-| **Criteria analysis** | `scripts/analyze-criteria-importance.ts` | Sunday 09:00 UTC | CSV committed, no message |
+| **Criteria analysis** | `scripts/analyze-criteria-importance.ts` | Sunday 09:00 UTC | Encrypted artifact, no message |
 | **Schedule watchdog** | `schedule-watchdog.yml` | Daily 07:00 UTC | Alert (separate chat) if a schedule stopped |
 
 Scheduled GitHub workflows always run from `main`. The Lean workflow checks out `stable` to get its code.
+
+## Encrypted run files
+
+The repository is public, so anyone can download a run's artifacts and read its log. The workflows therefore encrypt every artifact with `scripts/artifact-crypt.mjs` and write detailed output to a file inside it (`run-log.txt`, `tv-sync.txt`), not to the log. Without the `ARTIFACT_KEY` secret a run uploads nothing and fails.
+
+Read a run's files:
+
+```bash
+gh run download <run-id> --dir run-files
+infisical run -- node scripts/artifact-crypt.mjs decrypt run-files
+```
+
+- `ARTIFACT_KEY` is 64 hex characters, the same value in the GitHub secrets of this repository and wherever the files are read (also `alpha-engine`, which holds a copy of the script).
+- A lost key means the encrypted files are lost, including the TradingView sync state (signal dates).
+- To replace the key, set `new,old`. After a Lean, D1 snapshot and TV Sync run each succeeded, keep only the new one.
+- Not covered: files committed under `results/`, and artifacts and logs from before the encryption.
 
 ## Telegram
 

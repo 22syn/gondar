@@ -60,7 +60,12 @@ jobs:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SHEETS_CREDENTIALS_JSON: ${{ secrets.GOOGLE_SHEETS_CREDENTIALS_JSON }}
           SCAN_DATE: ${{ inputs.date }}
-        run: python scripts/base-scan/scan.py ${SCAN_DATE:+--date "$SCAN_DATE"}
+        run: |
+          mkdir -p "$RUNNER_TEMP/plain"
+          python scripts/base-scan/scan.py ${SCAN_DATE:+--date "$SCAN_DATE"} > "$RUNNER_TEMP/plain/run-log.txt" 2>&1 || {
+            echo "::error::The base scan failed. Details: run-log.txt in the encrypted artifact."
+            exit 1
+          }
 
       # Rows for the dashboard's "בסיסים" tab (own tables base_scan / base_scan_meta,
       # never mixed with the daily lean_signals). Runs after the scan step, so a
@@ -74,12 +79,26 @@ jobs:
           latest="$(find scripts/base-scan/out -name 'base_scan_*.json' | sort | tail -1)"
           python scripts/base-scan/push_d1.py "$latest"
 
+      # Artifacts and logs of a public repository are open to anyone, so uploads
+      # are encrypted (scripts/artifact-crypt.mjs) and detailed output goes to a
+      # file inside the encrypted artifact, not to the log. No key: no upload.
+      - name: Encrypt report
+        if: always()
+        env:
+          ARTIFACT_KEY: ${{ secrets.ARTIFACT_KEY }}
+        run: |
+          shopt -s nullglob
+          files=(scripts/base-scan/out/*.pdf "$RUNNER_TEMP"/plain/*)
+          [ ${#files[@]} -gt 0 ] || exit 0
+          node scripts/artifact-crypt.mjs encrypt "$RUNNER_TEMP/enc" "${files[@]}"
+
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: base-scan-report
-          path: scripts/base-scan/out/*.pdf
+          path: ${{ runner.temp }}/enc/
+          compression-level: 0  # already compressed
           if-no-files-found: ignore
           retention-days: 30
 

@@ -1,3 +1,3 @@
 # Exact number of passing tests per suite. Raise it when tests are added; lower it only for a deliberate removal.
-jest 384
+jest 394
 mcp-tv-sync 32
