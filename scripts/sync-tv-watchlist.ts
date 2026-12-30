@@ -44,6 +44,7 @@ import {
     resolveFirstSeen,
     signalDateOf,
     syncFailed,
+    tickerKey,
     type TvStateEntry,
     type WorkflowRun,
 } from '../src/utils/tvSyncState.js';
@@ -540,7 +541,7 @@ async function readCurrentSymbols(page: Page): Promise<{ symbols: string[]; part
             const el = document.querySelector(sel) as HTMLElement | null;
             if (el && el.scrollHeight > el.clientHeight) return el;
         }
-        const sample = document.querySelector('[data-symbol-short]');
+        const sample = document.querySelector('[data-symbol-short], [data-symbol-full]');
         if (sample) {
             let p = sample.parentElement;
             while (p) {
@@ -624,6 +625,9 @@ async function readCurrentSymbols(page: Page): Promise<{ symbols: string[]; part
             })
             .catch(() => undefined);
     } else {
+        // Nothing around the rows scrolls, so every row is on screen. No rows at all
+        // proves nothing: the list may not have rendered yet.
+        partial = all.size === 0;
         log(`  (no scrollable watchlist container found — using single-snapshot count)`);
     }
 
@@ -797,11 +801,10 @@ async function syncWatchlist(
     }
     saveExchangeRegistry(exchangeMap);
 
-    const normalize = (s: string) => s.split(':').pop()!.toUpperCase();
-    const targetSet = new Set(target.map(normalize));
-    const currentSet = new Set(current.map(normalize));
+    const targetSet = new Set(target.map(tickerKey));
+    const currentSet = new Set(current.map(tickerKey));
 
-    const toAdd = target.filter((s) => !currentSet.has(normalize(s)));
+    const toAdd = target.filter((s) => !currentSet.has(tickerKey(s)));
     const staleInTv = findStaleTickers(historyPath, current, PRUNE_AFTER_DAYS);
 
     // Health-check prune queue — broke-down tickers flagged by watchlist-health.js.
@@ -810,11 +813,11 @@ async function syncWatchlist(
     const pruneQueueForList = (loadPruneQueue()[watchlistName] ?? [])
         .map((e) => e.ticker.split(':').pop()!.toUpperCase());
     const healthPrune = current.filter(
-        (s) => pruneQueueForList.includes(normalize(s)) && !targetSet.has(normalize(s))
+        (s) => pruneQueueForList.includes(tickerKey(s)) && !targetSet.has(tickerKey(s))
     );
 
     const toRemove = REPLACE
-        ? current.filter((s) => !targetSet.has(normalize(s)))
+        ? current.filter((s) => !targetSet.has(tickerKey(s)))
         : [...new Set([...staleInTv, ...healthPrune])];
 
     log(`→ to add:    ${toAdd.length} (${toAdd.join(', ') || '—'})`);
@@ -842,15 +845,15 @@ async function syncWatchlist(
         );
     }
 
+    const removedKeys: string[] = []; // a failed removal is still in the list
     if (toRemove.length > 0) {
         log(`🗑️  removing ${toRemove.length} stale/replace/broke-down symbol(s)...`);
         let removed = 0;
-        const removedKeys: string[] = [];
         for (const s of toRemove) {
             const ok = await removeSymbol(page, s);
             if (ok) {
                 removed++;
-                removedKeys.push(normalize(s));
+                removedKeys.push(tickerKey(s));
                 log(`  − ${s}`);
             } else {
                 log(`  ⚠️ could not remove ${s} (selector/menu issue)`);
@@ -863,7 +866,7 @@ async function syncWatchlist(
     }
 
     // Record the post-sync expected contents into the state snapshot.
-    const expected = expectedContents({ current, toAdd, toRemove, previous, partialRead: partial });
+    const expected = expectedContents({ current, toAdd, removed: removedKeys, previous, partialRead: partial });
 
     STATE_SNAPSHOT[watchlistName] = expected.map((ticker) => ({
         ticker,

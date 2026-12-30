@@ -72,7 +72,7 @@ describe('signalDateOf', () => {
 });
 
 describe('expectedContents', () => {
-    const base = { current: ['AAA'], toAdd: ['NYSE:NEW'], toRemove: ['AAA', 'OLD'], previous: [entry('UNREAD'), entry('OLD')] };
+    const base = { current: ['AAA'], toAdd: ['NYSE:NEW'], removed: ['AAA', 'OLD'], previous: [entry('UNREAD'), entry('OLD')] };
 
     it('is the read list plus additions minus removals', () => {
         expect(expectedContents({ ...base, partialRead: false })).toEqual(['NEW']);

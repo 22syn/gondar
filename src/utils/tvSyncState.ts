@@ -58,11 +58,11 @@ export function resolveFirstSeen(input: {
 export function expectedContents(input: {
     current: string[];
     toAdd: string[];
-    toRemove: string[];
+    removed: string[];
     previous: TvStateEntry[] | undefined;
     partialRead: boolean;
 }): string[] {
-    const removed = new Set(input.toRemove.map(tickerKey));
+    const removed = new Set(input.removed.map(tickerKey));
     const unread = input.partialRead ? (input.previous ?? []).map((e) => e.ticker) : [];
     const keys = [...input.current, ...input.toAdd, ...unread].map(tickerKey);
     return [...new Set(keys)].filter((k) => !removed.has(k));
