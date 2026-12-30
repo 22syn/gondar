@@ -50,9 +50,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.source_run_id }}
+          ARTIFACT_KEY: ${{ secrets.ARTIFACT_KEY }}
         run: |
           mkdir -p restore-src
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --dir restore-src
+          node scripts/artifact-crypt.mjs decrypt restore-src
           f=$(find restore-src -name 'd1-snapshot-*.json' -type f | sort | tail -1)
           [ -n "$f" ] || { echo "::error::no d1-snapshot-*.json in run $RUN_ID"; exit 1; }
           echo "SNAPSHOT=$f" >> "$GITHUB_ENV"

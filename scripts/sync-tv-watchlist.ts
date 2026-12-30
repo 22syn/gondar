@@ -35,7 +35,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { chromium, type BrowserContext, type Page } from 'playwright';
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { getLastTradingDay } from '../src/utils/tradingDate.js';
 import {
     expectedContents,
@@ -283,6 +283,9 @@ function downloadLatestArtifactDir(workflow: string): string | null {
         const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'svr-tv-'));
         execSync(`gh run download ${runId} --repo ${REPO} --dir "${tmpDir}"`, {
             encoding: 'utf8',
+            stdio: 'pipe',
+        });
+        execFileSync(process.execPath, [path.join(PROJECT_ROOT, 'scripts', 'artifact-crypt.mjs'), 'decrypt', tmpDir], {
             stdio: 'pipe',
         });
         artifactDirCache.set(workflow, tmpDir);

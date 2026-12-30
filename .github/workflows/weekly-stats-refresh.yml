@@ -57,7 +57,33 @@ jobs:
           GOOGLE_SHEETS_CREDENTIALS_JSON: ${{ secrets.GOOGLE_SHEETS_CREDENTIALS_JSON }}
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
-        run: npx tsx scripts/refresh-stats.ts --days 63
+        run: |
+          mkdir -p "$RUNNER_TEMP/plain"
+          npx tsx scripts/refresh-stats.ts --days 63 > "$RUNNER_TEMP/plain/run-log.txt" 2>&1 || {
+            echo "::error::The refresh failed. Details: run-log.txt in the encrypted stats-refresh-log artifact."
+            exit 1
+          }
+
+      # Artifacts and logs of a public repository are open to anyone, so uploads
+      # are encrypted (scripts/artifact-crypt.mjs) and detailed output goes to a
+      # file inside the encrypted artifact, not to the log. No key: no upload.
+      - name: Encrypt run log
+        if: always()
+        env:
+          ARTIFACT_KEY: ${{ secrets.ARTIFACT_KEY }}
+        run: |
+          [ -d "$RUNNER_TEMP/plain" ] || exit 0
+          node scripts/artifact-crypt.mjs encrypt "$RUNNER_TEMP/enc-log" "$RUNNER_TEMP/plain"
+
+      - name: Upload run log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stats-refresh-log
+          path: ${{ runner.temp }}/enc-log/
+          compression-level: 0  # already compressed
+          retention-days: 30
+          if-no-files-found: ignore
 
       - name: Commit refreshed outcomes
         run: |
