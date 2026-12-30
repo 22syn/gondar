@@ -39,7 +39,13 @@ function loadSources(): Source[] {
     } catch {
         throw new Error(`Cannot read ${file}. Copy watchlist-sources.example.json and fill it in.`);
     }
-    const data: unknown = JSON.parse(raw);
+    let data: unknown;
+    try {
+        data = JSON.parse(raw);
+    } catch {
+        // The parser's own message quotes the file, which holds private links.
+        throw new Error('watchlist-sources.json is not valid JSON');
+    }
     if (!Array.isArray(data)) throw new Error('watchlist-sources.json must be a JSON array');
     return data.map((row, i) => {
         const r = row as Record<string, unknown>;
@@ -64,13 +70,14 @@ async function main(): Promise<void> {
 
     // Sector lists claim symbols first (in file order); universeOnly lists only mop up.
     const ordered = [...sources.filter((s) => !s.universeOnly), ...sources.filter((s) => s.universeOnly)];
+    // Logs may be public: a source is named by its position in the file, never by URL or name.
     for (const s of ordered) {
-        const label = s.sector ?? s.shareUrl;
+        const label = `source #${sources.indexOf(s) + 1}`;
         try {
             const { name, entries } = await fetchSharedWatchlistDetailed(s.shareUrl);
             const sector = s.sector ?? name ?? 'Other';
             if (entries.length === 0) {
-                logger.warn(`${sector}: read 0 symbols — skipping this source (suspected fetch/parse miss)`);
+                logger.warn(`${label}: read 0 symbols — skipping this source (suspected fetch/parse miss)`);
                 failures++;
                 continue;
             }
@@ -91,7 +98,7 @@ async function main(): Promise<void> {
                 rows.push({ symbol: yahoo, sector, subSector: section });
                 added++;
             }
-            logger.info(`${sector}: ${added} symbols (${entries.length} read)`);
+            logger.info(`${label}: ${added} symbols (${entries.length} read)`);
         } catch (e) {
             logger.error(`${label}: ${(e as Error).message}`);
             failures++;
@@ -99,7 +106,7 @@ async function main(): Promise<void> {
     }
 
     if (skipped.length > 0) {
-        logger.warn(`Skipped ${skipped.length} unmapped symbols: ${skipped.join(', ')}`);
+        logger.warn(`Skipped ${skipped.length} unmapped symbols${dryRun ? `: ${skipped.join(', ')}` : ''}`);
     }
     if (rows.length === 0) {
         logger.warn('No symbols resolved from any source — nothing to merge.');
@@ -121,10 +128,11 @@ async function main(): Promise<void> {
             `${alreadyPresent} already present ` +
             `(from ${rows.length} resolved across ${sources.length - failures}/${sources.length} sources).`,
     );
-    if (added.length > 0) {
+    // Symbol and sector details are for a local --dry-run only.
+    if (dryRun && added.length > 0) {
         logger.info(`Added: ${added.map((r) => `${r.symbol} [${r.sector}]`).join(', ')}`);
     }
-    if (updated.length > 0) {
+    if (dryRun && updated.length > 0) {
         logger.info(
             `Sector updates: ${updated.map((u) => `${u.symbol} [${u.from || '(empty)'}→${u.to}]`).join(', ')}`,
         );

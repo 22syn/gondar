@@ -1,4 +1,12 @@
-import { extractSymbols, extractEntries, extractName, assertAllowedUrl } from '../src/services/sharedWatchlist';
+import { jest } from '@jest/globals';
+import {
+    extractSymbols,
+    extractEntries,
+    extractName,
+    assertAllowedUrl,
+    fetchSharedWatchlist,
+} from '../src/services/sharedWatchlist.js';
+import logger from '../src/utils/logger.js';
 
 const FIXTURE =
     '<script>window.initData = {"name":"Semis",' +
@@ -64,5 +72,65 @@ describe('extractEntries', () => {
             { symbol: 'NASDAQ:C', section: 'CYBER' },
             { symbol: 'NYSE:D', section: 'IT' },
         ]);
+    });
+});
+
+describe('no list URL or content in logs and errors', () => {
+    const SECRET = 'https://www.tradingview.com/watchlists/999999/';
+    const realFetch = global.fetch;
+    let logged: unknown[] = [];
+
+    beforeEach(() => {
+        logged = [];
+        for (const level of ['info', 'warn', 'error'] as const) {
+            jest.spyOn(logger, level).mockImplementation(((...args: unknown[]) => {
+                logged.push(...args);
+                return logger;
+            }) as never);
+        }
+    });
+    afterEach(() => {
+        global.fetch = realFetch;
+        jest.restoreAllMocks();
+    });
+
+    const failureOf = async (url: string): Promise<string> => {
+        const message = await fetchSharedWatchlist(url).then(
+            () => 'resolved',
+            (e: Error) => e.message,
+        );
+        return [message, ...logged.map(String)].join('\n');
+    };
+
+    it('omits the URL when the fetch throws', async () => {
+        global.fetch = jest.fn(async () => {
+            throw new TypeError(`cannot request ${SECRET}`);
+        }) as unknown as typeof fetch;
+        const out = await failureOf(SECRET);
+        expect(out).toMatch(/after 2 attempts/);
+        expect(out).not.toContain('999999');
+    }, 10_000);
+
+    it('omits the URL on a non-OK status', async () => {
+        global.fetch = jest.fn(async () => ({ ok: false, status: 404 })) as unknown as typeof fetch;
+        const out = await failureOf(SECRET);
+        expect(out).toMatch(/HTTP 404/);
+        expect(out).not.toContain('999999');
+    });
+
+    it('omits a refused or invalid URL', async () => {
+        expect(await failureOf('https://evil.com/999999')).not.toContain('999999');
+        expect(await failureOf('999999 not a url')).not.toContain('999999');
+    });
+
+    it('does not quote the page when the symbols array is broken JSON', () => {
+        let message = '';
+        try {
+            extractEntries('"symbols":[SECRET999999]');
+        } catch (e) {
+            message = (e as Error).message;
+        }
+        expect(message).toMatch(/malformed symbols array/);
+        expect(message).not.toContain('999999');
     });
 });

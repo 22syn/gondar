@@ -29,6 +29,11 @@ on:
   # Manual trigger for testing / catch-up runs.
   workflow_dispatch:
 
+# One sync at a time: runs share the same lists and state artifact.
+concurrency:
+  group: tv-sync
+  cancel-in-progress: false
+
 # Telegram is OFF (2026-12-26): alerts are read on the dashboard. Set to 'on' to restore.
 env:
   TELEGRAM_ALERTS: 'off'
@@ -40,7 +45,8 @@ jobs:
     # schedule and workflow_dispatch have no upstream, so gating them on
     # workflow_run.conclusion (empty for both) would silently skip them, making
     # the backstop above a no-op. Same fix as d1-snapshot.yml's job gate.
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    # An upstream run counts only if it is from this repository and was scheduled or manual.
+    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && contains(fromJSON('["schedule","workflow_dispatch"]'), github.event.workflow_run.event)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -74,12 +80,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          RUN_ID=$(gh api "repos/${{ github.repository }}/actions/artifacts" \
-            --jq '[.artifacts[] | select(.name=="tv-sync-state" and .expired==false)] | first | .workflow_run.id // empty')
+          RUN_ID=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=tv-sync-state&per_page=100" \
+            --jq '[.artifacts[] | select(.expired==false and .workflow_run.head_repository_id == .workflow_run.repository_id)] | first | .workflow_run.id // empty')
+          # Starting without state restarts every signal date, so only a manual
+          # run or the very first run of this workflow may do it.
+          if [ -z "$RUN_ID" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] && [ "$GITHUB_RUN_NUMBER" != "1" ]; then
+            echo "::error::No tv-sync-state artifact found. Start the workflow by hand to run without saved state."
+            exit 1
+          fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
 
       # Restore persisted state (ticker history, exchange registry) from that run.
-      # On first run ever, run_id is empty and this step is skipped (no-op).
+      # run_id is empty only on a first or manual run without an artifact.
       - name: Restore TV sync state
         if: steps.find-run.outputs.run_id != ''
         uses: actions/download-artifact@v8
@@ -88,7 +100,6 @@ jobs:
           path: /home/runner/.cache/svr-tv-sync/
           run-id: ${{ steps.find-run.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-        continue-on-error: true   # artifact may have expired (90-day retention)
 
       # Health check BEFORE the sync, in the SAME job — this ordering is the
       # whole point. It evaluates the watchlist as it stands right now (from the
@@ -155,7 +166,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: tv-sync-state
-          path: /home/runner/.cache/svr-tv-sync/
+          path: /home/runner/.cache/svr-tv-sync/*.json   # state files only, no browser profile
           retention-days: 90
           overwrite: true
 
