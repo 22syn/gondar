@@ -49,6 +49,18 @@
         "ticker": "ZURN",
         "signalDate": "2026-12-30",
         "exchange": "SIX"
+      },
+      {
+        "ticker": "MCD",
+        "signalDate": "2026-12-30"
+      },
+      {
+        "ticker": "LIND",
+        "signalDate": "2026-12-30"
+      },
+      {
+        "ticker": "NDAQ",
+        "signalDate": "2026-12-30"
       }
     ],
     "Lean Radar - Creep": [
@@ -114,6 +126,10 @@
         "ticker": "AVIO",
         "signalDate": "2026-12-08",
         "exchange": "MIL"
+      },
+      {
+        "ticker": "MRNA",
+        "signalDate": "2026-12-30"
       }
     ]
   }
