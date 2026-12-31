@@ -1,11 +1,7 @@
 {
-  "updatedAt": "2026-12-30",
+  "updatedAt": "2026-12-31",
   "watchlists": {
     "Lean Radar - Breakouts": [
-      {
-        "ticker": "PERI",
-        "signalDate": "2026-12-16"
-      },
       {
         "ticker": "FFH.TO",
         "signalDate": "2026-12-18"
@@ -56,11 +52,6 @@
       }
     ],
     "Lean Radar - Creep": [
-      {
-        "ticker": "ELAL",
-        "signalDate": "2026-12-16",
-        "exchange": "TASE"
-      },
       {
         "ticker": "LIND",
         "signalDate": "2026-08-07"
