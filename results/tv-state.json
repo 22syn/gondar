@@ -61,6 +61,10 @@
       {
         "ticker": "NDAQ",
         "signalDate": "2026-12-30"
+      },
+      {
+        "ticker": "CBOE",
+        "signalDate": "2026-12-31"
       }
     ],
     "Lean Radar - Creep": [
@@ -130,6 +134,10 @@
       {
         "ticker": "MRNA",
         "signalDate": "2026-12-30"
+      },
+      {
+        "ticker": "CBOE",
+        "signalDate": "2026-12-31"
       }
     ]
   }
