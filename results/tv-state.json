@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01",
+  "updatedAt": "2027-01-02",
   "watchlists": {
     "Lean Radar - Breakouts": [
       {
@@ -65,6 +65,16 @@
       {
         "ticker": "CBOE",
         "signalDate": "2026-12-31"
+      },
+      {
+        "ticker": "LSEG",
+        "signalDate": "2026-12-31",
+        "exchange": "LSE"
+      },
+      {
+        "ticker": "FORTY",
+        "signalDate": "2026-12-31",
+        "exchange": "TASE"
       }
     ],
     "Lean Radar - Creep": [
@@ -138,6 +148,11 @@
       {
         "ticker": "CBOE",
         "signalDate": "2026-12-31"
+      },
+      {
+        "ticker": "ESLT",
+        "signalDate": "2026-12-31",
+        "exchange": "TASE"
       }
     ]
   }
